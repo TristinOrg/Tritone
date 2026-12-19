@@ -58,13 +58,12 @@ namespace Tritone.Saves
                              throw new InvalidOperationException(
                                  "The save serializer returned null bytes.");
             Directory.CreateDirectory(mRootPath);
-            File.WriteAllBytes(temporary, serialized);
+            Recover(path);
             var movedOriginal = false;
             var installedNew  = false;
             try
             {
-                if (File.Exists(backup))
-                    File.Delete(backup);
+                File.WriteAllBytes(temporary, serialized);
                 if (File.Exists(path))
                 {
                     File.Move(path, backup);

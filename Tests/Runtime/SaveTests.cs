@@ -12,6 +12,22 @@ namespace Tritone.Tests
     /// </summary>
     public sealed class SaveTests
     {
+        [Test]
+        public void Save_InterruptedSlotRetainsItsBackupIfInstallationFails()
+        {
+            var saves = new SaveModule(mRootPath, new TestSaveSerializer());
+            saves.Save("slot", new TestSaveData { Level = 7 });
+            var path = Path.Combine(mRootPath, "slot.save");
+            File.Move(path, path + ".bak");
+            Directory.CreateDirectory(path);
+
+            Assert.Catch<IOException>(() => saves.Save("slot", new TestSaveData { Level = 9 }));
+
+            Directory.Delete(path);
+            Assert.AreEqual(7, saves.Load<TestSaveData>("slot").Level);
+            Assert.IsFalse(File.Exists(path + ".tmp"));
+        }
+
         // Stores isolated save files for one test.
         private string mRootPath;
 
