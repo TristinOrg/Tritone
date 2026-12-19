@@ -201,8 +201,9 @@ namespace Tritone.Editor.CodeGeneration
             if (schema.Messages == null || schema.Messages.Length == 0)
                 throw new InvalidDataException("At least one network message is required.");
 
-            HashSet<int> ids      = new();
-            HashSet<string> names = new(StringComparer.OrdinalIgnoreCase)
+            HashSet<int> ids = new();
+            HashSet<string> fileStems = new(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> names = new(StringComparer.Ordinal)
             {
                 "NetworkMessages", "NetworkProtocolDescriptor", "IMessageSerializer", "MessageWriter", "MessageReader",
                 "INetworkResponse", "System"
@@ -216,7 +217,7 @@ namespace Tritone.Editor.CodeGeneration
                 if (message.Id <= 0 || !ids.Add(message.Id))
                     throw new InvalidDataException(
                         $"Network message '{message.Name}' has an invalid or duplicate ID.");
-                if (!names.Add(message.Name) || !names.Add(message.Name + "Codec") ||
+                if (!fileStems.Add(message.Name) || !names.Add(message.Name) || !names.Add(message.Name + "Codec") ||
                     message.Name == "RequestId" && (IsKind(message, "Request") || IsKind(message, "Response")))
                     throw new InvalidDataException(
                         $"Network message '{message.Name}' conflicts with another generated type or file.");
