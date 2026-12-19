@@ -4,14 +4,15 @@ This document is the shared source of truth for ongoing development. Keep it in
 the repository so that a new Codex task, on any computer, can recover the
 current direction without relying on chat history.
 
-- Last reviewed: 2026-12-19
+- Last reviewed: 2026-12-20
 - Current release: `v0.2.0`
 - Current development target: v0.3.0 - Feature Playground integration
 
 ## Current focus
 
-Run an interactive Editor smoke test from Sample Hub through the provider,
-network and content update demos, including automatic Node.js startup and shutdown.
+Verify the interactive Editor Play button starts and stops its own Node.js
+services when opening Sample Hub. The automated scene runner manages these
+processes externally, so it exercises a different startup path.
 Keep package metadata at the published version until release approval.
 
 ## v0.3.0 - Feature Playground integration
@@ -24,6 +25,18 @@ Keep package metadata at the published version until release approval.
   the active target and reuse intact builds without rewriting them.
 - [x] Validate a fresh sample import, run EditMode and PlayMode tests and
   document the behavior in English, Chinese and Japanese.
+
+### Development verification on 2026-12-20
+
+- Unity 2022.3.62f3 on Windows, code revision 42af420. The sample-inclusive
+  EditMode suite passed 316 tests. All 3 package PlayMode tests passed.
+- The separate PlayMode scene suite passed all 25 cases with real loopback
+  services, Addressables and local AssetBundles. It checks Hub navigation,
+  results, resets, repeated requests and application teardown.
+- A StandaloneWindows64 build containing the Hub and 25 feature scenes
+  completed with zero errors and warnings. Player interaction is unverified.
+- Package validation checks 510 assets, including root metadata. Both Node.js
+  service tests passed. See [.ci/README.md](.ci/README.md) for the scene runner.
 
 ### Development verification on 2026-12-19
 
