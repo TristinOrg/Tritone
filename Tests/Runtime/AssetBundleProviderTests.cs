@@ -102,6 +102,19 @@ namespace Tritone.Tests
         }
 
         [Test]
+        public void Release_UnloadsDependenciesAfterARootBundleFailure()
+        {
+            FakeBundleSource source = new();
+            source.AddAsset("ui", "Assets/UI/WindowA.prefab", new BundleTestAsset("A"));
+            source.GetHandle("ui").FailUnload = true;
+            AssetBundleAssetProvider provider = new(CreateRegistry(), source);
+            var asset = provider.Load("UI/WindowA", typeof(BundleTestAsset));
+
+            Assert.Throws<AggregateException>(() => provider.Release(asset));
+            CollectionAssert.AreEqual(new[] { "ui", "shared", "core" }, source.UnloadOrder);
+        }
+
+        [Test]
         public void FileSource_RejectsParentPathsOnTheCurrentPlatform()
         {
             FileAssetBundleSource source = new(Path.Combine(Path.GetTempPath(), "TritoneBundles"));
@@ -243,7 +256,7 @@ namespace Tritone.Tests
         /// <summary>
         /// Gets or creates one stable fake bundle handle.
         /// </summary>
-        private FakeBundleHandle GetHandle(string bundleName)
+        internal FakeBundleHandle GetHandle(string bundleName)
         {
             if (mHandles.TryGetValue(bundleName, out var handle))
                 return handle;
@@ -272,6 +285,7 @@ namespace Tritone.Tests
         /// Stores the logical bundle name.
         /// </summary>
         private readonly string mBundleName;
+        internal bool FailUnload { get; set; }
 
         /// <summary>
         /// Stores asset objects by exact internal name.
@@ -310,6 +324,8 @@ namespace Tritone.Tests
         public void Unload(bool unloadAllLoadedObjects)
         {
             mUnloadOrder.Add(mBundleName);
+            if (FailUnload)
+                throw new InvalidOperationException("Test bundle unload failed.");
         }
 
         /// <summary>

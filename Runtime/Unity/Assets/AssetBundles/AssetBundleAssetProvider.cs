@@ -77,9 +77,9 @@ namespace Tritone.Unity.Assets.AssetBundles
                 TrackAsset(asset, loadOrder);
                 return asset;
             }
-            catch
+            catch (Exception loadError)
             {
-                ReleaseBundles(loadOrder, acquiredCount);
+                ReleaseBundles(loadOrder, acquiredCount, loadError);
                 throw;
             }
         }
@@ -104,9 +104,9 @@ namespace Tritone.Unity.Assets.AssetBundles
                 TrackAsset(asset, loadOrder);
                 return asset;
             }
-            catch
+            catch (Exception loadError)
             {
-                ReleaseBundles(loadOrder, acquiredCount);
+                ReleaseBundles(loadOrder, acquiredCount, loadError);
                 throw;
             }
         }
@@ -213,10 +213,11 @@ namespace Tritone.Unity.Assets.AssetBundles
         }
 
         /// <summary>
-        /// Releases an acquired suffix of one dependency-first bundle order in reverse order.
+        /// Releases the acquired prefix of one dependency-first bundle order in reverse order.
         /// </summary>
-        private void ReleaseBundles(string[] loadOrder, int acquiredCount)
+        private void ReleaseBundles(string[] loadOrder, int acquiredCount, Exception loadError = null)
         {
+            CleanupErrors errors = default;
             for (int i = acquiredCount - 1; i >= 0; i--)
             {
                 var bundleName = loadOrder[i];
@@ -224,8 +225,21 @@ namespace Tritone.Unity.Assets.AssetBundles
                     continue;
 
                 loadedBundle.ReferenceCount--;
-                TryUnloadBundle(bundleName, loadedBundle);
+                try
+                {
+                    TryUnloadBundle(bundleName, loadedBundle);
+                }
+                catch (Exception error)
+                {
+                    if (loadError != null)
+                    {
+                        errors.Add(loadError);
+                        loadError = null;
+                    }
+                    errors.Add(error);
+                }
             }
+            errors.ThrowIfAny();
         }
 
         /// <summary>
