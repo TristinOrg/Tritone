@@ -26,35 +26,39 @@ namespace AfterHours.Modules
         internal static void Bind(EntityWorld world) => sWorld = world;
         internal static void Unbind() => sWorld = null;
 
-        public static int Count
-        {
-            get
-            {
-                if (sWorld == null) return 0;
-                var query = sWorld.Query<EvidenceMarkerComponent>();
-                return query.Count;
-            }
-        }
+        public static int Count => sWorld?.Query<EvidenceMarkerComponent>().Count ?? 0;
 
         public static float FirstPulse
         {
             get
             {
-                if (sWorld == null) return 0f;
-                var query = sWorld.Query<EvidenceMarkerComponent>();
-                if (query.Count == 0) return 0f;
-                return query.GetComponent(0).Pulse;
+                Read(out _, out var pulse);
+                return pulse;
             }
+        }
+
+        internal static void Read(out int count, out float pulse)
+        {
+            count = 0;
+            pulse = 0f;
+            if (sWorld == null)
+                return;
+
+            var query = sWorld.Query<EvidenceMarkerComponent>();
+            count = query.Count;
+            if (count != 0)
+                pulse = query.GetComponent(0).Pulse;
         }
 
         public static void Spawn()
         {
             if (sWorld == null) return;
+            var index = Count;
             var entity = sWorld.Create();
             sWorld.Add(entity, new EvidenceMarkerComponent
             {
-                LocationIndex = Count,
-                HasEvidence = Count % 2 == 0,
+                LocationIndex = index,
+                HasEvidence = index % 2 == 0,
                 Pulse = 0f
             });
         }

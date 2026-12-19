@@ -21,6 +21,9 @@ namespace AfterHours.UI
         private string mLocale;
         private GameObject mRoot;
         private Text mEcsReadout;
+        private int mLastCount = -1;
+        private int mLastPercent = -1;
+        private float mNextPulseTime;
         private Text mResult;
         private RectTransform mProgress;
         private Image[] mStages;
@@ -39,6 +42,7 @@ namespace AfterHours.UI
 
         public void Show(int sortingOrder = 0)
         {
+            mLastCount = mLastPercent = -1;
             mLocale = AfterHoursFeatureCatalog.CurrentLocale;
             mFeature = AfterHoursFeatureCatalog.Load().Find(mLabId);
             var canvas = new GameObject("After Hours Feature Lab", typeof(RectTransform), typeof(Canvas),
@@ -102,12 +106,18 @@ namespace AfterHours.UI
         public void Tick()
         {
             if (mEcsReadout == null) return;
-            int count = AfterHours.Modules.AfterHoursEcsLabWorld.Count;
+            AfterHours.Modules.AfterHoursEcsLabWorld.Read(out var count, out var pulse);
+            if (count == mLastCount && Time.unscaledTime < mNextPulseTime)
+                return;
+
+            mNextPulseTime = Time.unscaledTime + 0.1f;
             SetVisualCount(count);
-            mEcsReadout.text = Localized(
-                $"SCENE WORLD / {AfterHours.Modules.AfterHoursEcsLabWorld.Count:00} ENTITIES / SYSTEM PULSE {AfterHours.Modules.AfterHoursEcsLabWorld.FirstPulse:0.00}",
-                $"场景 World / {AfterHours.Modules.AfterHoursEcsLabWorld.Count:00} 个实体 / 系统脉冲 {AfterHours.Modules.AfterHoursEcsLabWorld.FirstPulse:0.00}",
-                $"Scene World / Entity {AfterHours.Modules.AfterHoursEcsLabWorld.Count:00} / System Pulse {AfterHours.Modules.AfterHoursEcsLabWorld.FirstPulse:0.00}");
+            mEcsReadout.text = mLocale switch
+            {
+                "zh-CN" => $"场景 World / {count:00} 个实体 / 系统脉冲 {pulse:0.00}",
+                "ja-JP" => $"Scene World / Entity {count:00} / System Pulse {pulse:0.00}",
+                _ => $"SCENE WORLD / {count:00} ENTITIES / SYSTEM PULSE {pulse:0.00}"
+            };
         }
 
         public void SetResult(string value)
@@ -120,17 +130,23 @@ namespace AfterHours.UI
         {
             if (mProgress != null)
             {
-                mProgress.anchorMax = new Vector2(Mathf.Clamp01(progress), 1f);
-                int percent = Mathf.RoundToInt(Mathf.Clamp01(progress) * 100f);
-                if (mLabId != "audio")
+                progress = Mathf.Clamp01(progress);
+                if (mProgress.anchorMax.x != progress)
+                    mProgress.anchorMax = new Vector2(progress, 1f);
+                int percent = Mathf.RoundToInt(progress * 100f);
+                if (mLabId != "audio" && percent != mLastPercent)
+                {
+                    mLastPercent = percent;
                     SetVisualValue($"{percent}%");
+                }
             }
         }
 
         public void SetVisualCount(int count)
         {
-            if (mTiles == null)
+            if (mTiles == null || count == mLastCount)
                 return;
+            mLastCount = count;
             for (int i = 0; i < mTiles.Length; i++)
                 mTiles[i].color = i < count ? Signal : Card;
             SetVisualValue(count.ToString());
@@ -399,6 +415,7 @@ namespace AfterHours.UI
         {
             var rect = Rect("Text", parent, Vector2.zero, Vector2.one, new Vector2(14f, 8f), new Vector2(-14f, -8f));
             var text = rect.gameObject.AddComponent<Text>();
+            text.raycastTarget = false;
             text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.text = value;
             text.fontSize = size;
