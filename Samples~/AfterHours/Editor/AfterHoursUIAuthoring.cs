@@ -1,9 +1,8 @@
 #if UNITY_EDITOR
 using System;
 using System.IO;
-using System.Linq;
-using System.Reflection;
 using AfterHours.UI;
+using Tritone.Editor.UI;
 using Tritone.Unity.UI;
 using UnityEditor;
 using UnityEngine;
@@ -16,14 +15,13 @@ namespace AfterHours.Editor
     public static class AfterHoursUIAuthoring
     {
         private const string PrefabPath = "Assets/AfterHours/Runtime/Resources/UI/SystemsPanel.prefab";
-        private const string TritoneEditorAssembly = "Tritone.Editor";
-        private const string GeneratorType = "Tritone.Editor.UI.UIViewCodeGenerator";
 
         [MenuItem("Tritone/After Hours/Generate Systems Window View")]
         public static void GenerateSystemsWindowView()
         {
             if (!File.Exists(PrefabPath))
                 CreatePrefab();
+            bool changed;
             var prefab = PrefabUtility.LoadPrefabContents(PrefabPath);
             try
             {
@@ -31,14 +29,16 @@ namespace AfterHours.Editor
                 var canvas = prefab.GetComponent<Canvas>();
                 canvas.renderMode = RenderMode.ScreenSpaceOverlay;
                 canvas.overrideSorting = true;
-                InvokeGenerator("Generate", prefabRef);
+                if (!UIViewCodeGenerator.TryGenerate(prefabRef, out changed))
+                    throw new InvalidOperationException("Could not generate the sample UIView.");
                 PrefabUtility.SaveAsPrefabAsset(prefab, PrefabPath);
             }
             finally
             {
                 PrefabUtility.UnloadPrefabContents(prefab);
             }
-            AssetDatabase.Refresh();
+            if (changed)
+                AssetDatabase.Refresh();
         }
 
         [MenuItem("Tritone/After Hours/Bind Generated Systems Window View")]
@@ -50,7 +50,8 @@ namespace AfterHours.Editor
             try
             {
                 var prefabRef = prefab.GetComponent<UIPrefabRef>();
-                InvokeGenerator("Bind", prefabRef);
+                if (!UIViewCodeGenerator.Bind(prefabRef))
+                    throw new InvalidOperationException("Could not bind the sample UIView.");
                 if (prefab.GetComponent<AfterHoursSystemsPanelWindow>() == null)
                     prefab.AddComponent<AfterHoursSystemsPanelWindow>();
                 PrefabUtility.SaveAsPrefabAsset(prefab, PrefabPath);
@@ -59,7 +60,6 @@ namespace AfterHours.Editor
             {
                 PrefabUtility.UnloadPrefabContents(prefab);
             }
-            AssetDatabase.Refresh();
         }
 
         private static void CreatePrefab()
@@ -128,28 +128,6 @@ namespace AfterHours.Editor
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Overflow;
             return label;
-        }
-
-        private static void InvokeGenerator(string methodName, UIPrefabRef prefabRef)
-        {
-            if (prefabRef == null)
-                throw new InvalidOperationException("Systems panel prefab is missing UIPrefabRef authoring data.");
-            Assembly assembly = AppDomain.CurrentDomain.GetAssemblies()
-                .FirstOrDefault(candidate => candidate.GetName().Name == TritoneEditorAssembly);
-            Type generator = assembly?.GetType(GeneratorType);
-            MethodInfo method = generator?.GetMethod(methodName, BindingFlags.Static | BindingFlags.NonPublic,
-                null, new[] { typeof(UIPrefabRef) }, null);
-            if (method == null)
-                throw new InvalidOperationException("Tritone's generated UIView workflow was not found in Tritone.Editor.");
-            try
-            {
-                if (method.Invoke(null, new object[] { prefabRef }) is bool result && !result)
-                    throw new InvalidOperationException($"Tritone's {methodName} step did not complete.");
-            }
-            catch (TargetInvocationException exception)
-            {
-                throw exception.InnerException ?? exception;
-            }
         }
     }
 }

@@ -20,14 +20,18 @@ namespace Tritone.Editor.UI
         /// </summary>
         /// <param name="prefabRef">The prefab authoring component.</param>
         /// <returns>True when the source file changed; otherwise, false.</returns>
-        internal static bool Generate(UIPrefabRef prefabRef)
+        internal static bool Generate(UIPrefabRef prefabRef) => TryGenerate(prefabRef, out var changed) && changed;
+
+        /// <summary>Distinguishes validation failures from already current output.</summary>
+        internal static bool TryGenerate(UIPrefabRef prefabRef, out bool changed)
         {
+            changed = false;
             if (!Validate(prefabRef, out var className))
                 return false;
-            var path    = GetOutputPath(prefabRef, className);
-            var changed = GeneratedFileWriter.WriteIfChanged(path, BuildSource(prefabRef, className));
+            var path = GetOutputPath(prefabRef, className);
+            changed = GeneratedFileWriter.WriteIfChanged(path, BuildSource(prefabRef, className));
             Debug.Log(changed ? $"Generated UIView: {path}" : $"UIView is current: {path}", prefabRef);
-            return changed;
+            return true;
         }
 
         /// <summary>
