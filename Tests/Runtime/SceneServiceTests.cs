@@ -142,6 +142,22 @@ namespace Tritone.Tests
         }
 
         [Test]
+        public void SwitchAsync_KeepsTheActiveSceneWhenCalledByItsPath()
+        {
+            List<string> events = new();
+            TestSceneBackend backend = new("Startup", events);
+            using var app = CreateApplication(backend, events);
+            var scenes = app.Services.GetRequired<ISceneService>();
+
+            scenes.SwitchAsync<FirstSceneModule>("Assets/Startup.unity").GetAwaiter().GetResult();
+            scenes.SwitchAsync<SecondSceneModule>("Startup").GetAwaiter().GetResult();
+
+            Assert.AreEqual(0, backend.LoadCount);
+            Assert.IsTrue(backend.IsLoaded("Startup"));
+            Assert.IsFalse(events.Exists(item => item.StartsWith("Unload.", StringComparison.Ordinal)));
+        }
+
+        [Test]
         public void SwitchAsync_PublishesPendingRequestBeforeProgressCallbacks()
         {
             List<string> events = new();
@@ -269,7 +285,7 @@ namespace Tritone.Tests
         /// <summary>
         /// Provides deterministic additive loading and unloading for scene tests.
         /// </summary>
-        private sealed class TestSceneBackend : ISceneBackend
+        private sealed class TestSceneBackend : ISceneBackend, ISceneIdentity
         {
             // Stores loaded scene names.
             private readonly HashSet<string> mLoadedScenes = new(StringComparer.Ordinal);
@@ -307,7 +323,17 @@ namespace Tritone.Tests
             /// <inheritdoc />
             public bool IsLoaded(string sceneName)
             {
-                return mLoadedScenes.Contains(sceneName);
+                return mLoadedScenes.Contains(CanonicalName(sceneName));
+            }
+
+            public bool IsSameScene(string first, string second)
+            {
+                return CanonicalName(first) == CanonicalName(second);
+            }
+
+            private static string CanonicalName(string sceneName)
+            {
+                return sceneName == "Assets/Startup.unity" ? "Startup" : sceneName;
             }
 
             /// <inheritdoc />
@@ -330,7 +356,7 @@ namespace Tritone.Tests
             /// <inheritdoc />
             public void SetActive(string sceneName)
             {
-                if (!mLoadedScenes.Contains(sceneName))
+                if (!IsLoaded(sceneName))
                     throw new InvalidOperationException($"Scene '{sceneName}' is not loaded.");
 
                 ActiveSceneName = sceneName;

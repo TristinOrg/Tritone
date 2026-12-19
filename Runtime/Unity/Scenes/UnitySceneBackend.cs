@@ -8,15 +8,35 @@ namespace Tritone.Unity.Scenes
     /// <summary>
     /// Executes additive Unity scene loading, activation, progress, and unloading.
     /// </summary>
-    public sealed class UnitySceneBackend : ISceneBackend
+    public sealed class UnitySceneBackend : ISceneBackend, ISceneIdentity
     {
         /// <inheritdoc />
         public string ActiveSceneName => SceneManager.GetActiveScene().name;
 
+        bool ISceneIdentity.IsSameScene(string first, string second)
+        {
+            var scene = FindScene(first);
+            return scene.IsValid() && scene == FindScene(second);
+        }
+
+        private static Scene FindScene(string sceneName)
+        {
+            var hasExtension = sceneName.EndsWith(".unity", StringComparison.OrdinalIgnoreCase);
+            if (sceneName.IndexOf('/') >= 0 || sceneName.IndexOf('\\') >= 0)
+            {
+                var path = sceneName.Replace('\\', '/');
+                return SceneManager.GetSceneByPath(hasExtension ? path : path + ".unity");
+            }
+
+            return SceneManager.GetSceneByName(hasExtension
+                ? sceneName.Substring(0, sceneName.Length - ".unity".Length)
+                : sceneName);
+        }
+
         /// <inheritdoc />
         public bool IsLoaded(string sceneName)
         {
-            var scene = SceneManager.GetSceneByName(sceneName);
+            var scene = FindScene(sceneName);
             return scene.IsValid() && scene.isLoaded;
         }
 
@@ -38,7 +58,7 @@ namespace Tritone.Unity.Scenes
         /// <inheritdoc />
         public void SetActive(string sceneName)
         {
-            var scene = SceneManager.GetSceneByName(sceneName);
+            var scene = FindScene(sceneName);
             if (!scene.IsValid() || !scene.isLoaded)
                 throw new InvalidOperationException($"Scene '{sceneName}' is not loaded.");
             if (!SceneManager.SetActiveScene(scene))
@@ -48,7 +68,7 @@ namespace Tritone.Unity.Scenes
         /// <inheritdoc />
         public async Task UnloadAsync(string sceneName)
         {
-            var scene = SceneManager.GetSceneByName(sceneName);
+            var scene = FindScene(sceneName);
             if (!scene.IsValid() || !scene.isLoaded)
                 return;
 

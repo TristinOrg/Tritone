@@ -152,15 +152,13 @@ namespace Tritone.Unity.Scenes
 
             try
             {
-                if (!string.Equals(previousScene, sceneName, StringComparison.Ordinal))
+                var sameScene = string.Equals(previousScene, sceneName, StringComparison.Ordinal) ||
+                                !string.IsNullOrEmpty(previousScene) && mBackend is ISceneIdentity identity &&
+                                identity.IsSameScene(previousScene, sceneName);
+                if (!sameScene && !mBackend.IsLoaded(sceneName))
                 {
-                    if (!mBackend.IsLoaded(sceneName))
-                    {
-                        loadedTarget = true;
-                        await mBackend.LoadAsync(sceneName, progress);
-                    }
-                    else
-                        progress?.Invoke(1.0f);
+                    loadedTarget = true;
+                    await mBackend.LoadAsync(sceneName, progress);
                 }
                 else
                     progress?.Invoke(1.0f);
@@ -184,9 +182,7 @@ namespace Tritone.Unity.Scenes
                 }
 
                 ActiveSceneName = sceneName;
-                if (!string.IsNullOrEmpty(previousScene) &&
-                    !string.Equals(previousScene, sceneName, StringComparison.Ordinal) &&
-                    mBackend.IsLoaded(previousScene))
+                if (!sameScene && !string.IsNullOrEmpty(previousScene) && mBackend.IsLoaded(previousScene))
                     await mBackend.UnloadAsync(previousScene);
 
                 return module;

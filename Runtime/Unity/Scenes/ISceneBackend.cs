@@ -4,6 +4,14 @@ using System.Threading.Tasks;
 namespace Tritone.Unity.Scenes
 {
     /// <summary>
+    /// Allows a backend to recognize multiple names or paths for the same loaded scene.
+    /// </summary>
+    internal interface ISceneIdentity
+    {
+        bool IsSameScene(string first, string second);
+    }
+
+    /// <summary>
     /// Abstracts Unity scene operations for deterministic framework testing.
     /// </summary>
     public interface ISceneBackend
