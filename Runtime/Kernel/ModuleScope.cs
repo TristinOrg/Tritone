@@ -8,11 +8,14 @@ namespace Tritone.Kernel
     /// </summary>
     public sealed class ModuleScope : IDisposable
     {
+        // Coordinates first-use worker registration with module shutdown.
+        internal object SyncRoot { get; } = new();
+
         // Stores owned resources in acquisition order.
         private List<IDisposable> mResources;
 
         // Indicates whether this scope has completed disposal.
-        private bool mDisposed;
+        private volatile bool mDisposed;
 
         /// <summary>
         /// Adds one resource to this module lifetime.
@@ -24,11 +27,13 @@ namespace Tritone.Kernel
         {
             if (resource == null)
                 throw new ArgumentNullException(nameof(resource));
-            ThrowIfDisposed();
-
-            mResources ??= new List<IDisposable>(4);
-            mResources.Add(resource);
-            return resource;
+            lock (SyncRoot)
+            {
+                ThrowIfDisposed();
+                mResources ??= new List<IDisposable>(4);
+                mResources.Add(resource);
+                return resource;
+            }
         }
 
         internal void ThrowIfDisposed()
@@ -42,19 +47,24 @@ namespace Tritone.Kernel
         /// </summary>
         public void Dispose()
         {
-            if (mDisposed)
-                return;
-
-            mDisposed = true;
-            if (mResources == null)
+            List<IDisposable> resources;
+            lock (SyncRoot)
+            {
+                if (mDisposed)
+                    return;
+                mDisposed  = true;
+                resources  = mResources;
+                mResources = null;
+            }
+            if (resources == null)
                 return;
 
             List<Exception> exceptions = null;
-            for (int i = mResources.Count - 1; i >= 0; i--)
+            for (int i = resources.Count - 1; i >= 0; i--)
             {
                 try
                 {
-                    mResources[i].Dispose();
+                    resources[i].Dispose();
                 }
                 catch (Exception exception)
                 {
@@ -62,8 +72,6 @@ namespace Tritone.Kernel
                     exceptions.Add(exception);
                 }
             }
-            mResources.Clear();
-            mResources = null;
 
             if (exceptions != null)
                 throw new AggregateException(

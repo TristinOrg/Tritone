@@ -34,7 +34,7 @@ namespace Tritone.Kernel
         /// <summary>
         /// Lazily stores module-owned cross-thread dispatch operations.
         /// </summary>
-        private MainThreadCapability mMainThread;
+        private volatile MainThreadCapability mMainThread;
 
         /// <summary>
         /// Initializes one independently owned module context.
@@ -162,7 +162,16 @@ namespace Tritone.Kernel
         /// <summary>
         /// Gets module-owned cross-thread callback dispatch operations.
         /// </summary>
-        public MainThreadCapability MainThread => mMainThread ??= new MainThreadCapability(this);
+        public MainThreadCapability MainThread
+        {
+            get
+            {
+                if (mMainThread != null)
+                    return mMainThread;
+                lock (Scope.SyncRoot)
+                    return mMainThread ??= new MainThreadCapability(this);
+            }
+        }
 
         /// <summary>
         /// Creates and stores the logger for one concrete module.

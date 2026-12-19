@@ -16,7 +16,7 @@ namespace Tritone.Kernel
         /// <summary>
         /// Lazily stores the domain-specific dispatch scope.
         /// </summary>
-        private IMainThreadDispatchScope mScope;
+        private volatile IMainThreadDispatchScope mScope;
 
         /// <summary>
         /// Initializes main-thread dispatch operations for one module context.
@@ -73,9 +73,17 @@ namespace Tritone.Kernel
         {
             if (mScope != null)
                 return mScope;
-            var service = mContext.GetRequired<IMainThreadDispatcherService>("Main-thread dispatch infrastructure is not configured. Call builder.UseMainThreadDispatcher() before posting callbacks.");
-            mScope = mContext.Scope.Own(service.CreateScope());
-            return mScope;
+            lock (mContext.Scope.SyncRoot)
+            {
+                if (mScope != null)
+                    return mScope;
+
+                mContext.Scope.ThrowIfDisposed();
+                var service = mContext.GetRequired<IMainThreadDispatcherService>(
+                    "Main-thread dispatch infrastructure is not configured. Call builder.UseMainThreadDispatcher() before posting callbacks.");
+                mScope = mContext.Scope.Own(service.CreateScope());
+                return mScope;
+            }
         }
     }
 }

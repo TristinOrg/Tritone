@@ -13,6 +13,30 @@ namespace Tritone.Tests
     public sealed class DispatcherTests
     {
         [Test]
+        public void Post_ConcurrentFirstUseSharesOneCancellableModuleScope()
+        {
+            PostingModule owner = new();
+            using var application = new GameApplicationBuilder()
+                .UseMainThreadDispatcher()
+                .AddModule(owner)
+                .Build();
+            application.Start();
+
+            DispatchHandle[] handles = new DispatchHandle[128];
+            Parallel.For(0, handles.Length, i => handles[i] = owner.Post(IncrementCallbackCount));
+            foreach (var handle in handles)
+                Assert.IsTrue(owner.Cancel(handle));
+            application.Update(default);
+            Assert.AreEqual(0, mCallbackCount);
+        }
+
+        private sealed class PostingModule : ModuleBase
+        {
+            internal DispatchHandle Post(Action callback) => PostToMainThread(callback);
+            internal bool Cancel(DispatchHandle handle) => CancelMainThreadDispatch(handle);
+        }
+
+        [Test]
         public void Stop_ClearsPendingHandlesInExternalScopes()
         {
             using var application = new GameApplicationBuilder().UseMainThreadDispatcher().Build();
