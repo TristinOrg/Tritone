@@ -430,5 +430,25 @@ namespace Tritone.Tests
             Assert.Fail($"Expected diagnostic '{code}'.");
             return default;
         }
+
+        [Test]
+        public void Network_FailedBatchRestoresExistingOutputsAndLeavesOtherFilesAlone()
+        {
+            var schema = CreateNetworkSchema();
+            var first = Path.Combine(mOutputPath, "LoginRequestMessage.Generated.cs");
+            var registry = Path.Combine(mOutputPath, "NetworkMessages.Generated.cs");
+            Directory.CreateDirectory(registry);
+            File.WriteAllText(first, "original");
+            File.WriteAllText(first + ".tmp", "unrelated");
+
+            Assert.Catch<Exception>(() => NetworkCodeGenerator.Generate(schema));
+
+            Assert.AreEqual("original", File.ReadAllText(first));
+            Assert.AreEqual("unrelated", File.ReadAllText(first + ".tmp"));
+            Assert.AreEqual(2, Directory.GetFiles(mOutputPath).Length);
+            Directory.Delete(registry);
+            Assert.IsTrue(NetworkCodeGenerator.Generate(schema));
+            Assert.IsFalse(NetworkCodeGenerator.Generate(schema));
+        }
     }
 }

@@ -4,6 +4,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using Tritone.Content;
+using Tritone.Editor.CodeGeneration;
 using Tritone.Unity.ContentUpdates;
 using UnityEditor;
 using UnityEngine;
@@ -61,7 +62,7 @@ namespace Tritone.Editor.ContentBuild
             var manifest = CreateManifest(options.Version, outputPath, unityManifest, options.Assets, builds?[0].assetNames);
             var manifestPath = Path.Combine(outputPath, ManifestFileName);
             var serializer = new UnityJsonContentManifestSerializer();
-            WriteTextAtomically(manifestPath, serializer.Serialize(manifest));
+            GeneratedFileWriter.WriteIfChanged(manifestPath, serializer.Serialize(manifest));
             return new ContentBuildResult(manifest, manifestPath);
         }
 
@@ -168,20 +169,6 @@ namespace Tritone.Editor.ContentBuild
             foreach (var value in hash)
                 text.Append(value.ToString("x2"));
             return text.ToString();
-        }
-
-        /// <summary>
-        /// Replaces one UTF-8 text output after its complete contents are available.
-        /// </summary>
-        /// <param name="path">The complete target file path.</param>
-        /// <param name="content">The complete text content.</param>
-        private static void WriteTextAtomically(string path, string content)
-        {
-            var temporaryPath = path + ".tmp";
-            File.WriteAllText(temporaryPath, content, new UTF8Encoding(false));
-            if (File.Exists(path))
-                File.Delete(path);
-            File.Move(temporaryPath, path);
         }
     }
 }

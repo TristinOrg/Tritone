@@ -58,7 +58,7 @@ namespace Tritone.Editor.Tables
         public TableBuildResult Compile(TableSchema schema)
         {
             var diagnostics = new TableDiagnosticCollection();
-            var outputs     = new List<TableGeneratedFile>();
+            var outputs     = new List<(string Path, string Content)>();
             var tables      = TableDirectoryDiscovery.Discover(schema, diagnostics);
             ValidateSchema(schema, tables, diagnostics);
             if (diagnostics.HasErrors)
@@ -101,7 +101,7 @@ namespace Tritone.Editor.Tables
             }
             try
             {
-                var changed = TableOutputTransaction.Commit(outputs);
+                var changed = GeneratedFileWriter.Commit(outputs);
                 return new TableBuildResult(true, changed, diagnostics.ToArray());
             }
             catch (Exception exception)
@@ -460,7 +460,7 @@ namespace Tritone.Editor.Tables
         /// <param name="paths">The output paths already reserved.</param>
         /// <param name="outputs">The transaction outputs.</param>
         /// <param name="diagnostics">The diagnostic destination.</param>
-        private static void AddOutput(TableGeneratedFile file, HashSet<string> paths, List<TableGeneratedFile> outputs, TableDiagnosticCollection diagnostics)
+        private static void AddOutput(TableGeneratedFile file, HashSet<string> paths, List<(string Path, string Content)> outputs, TableDiagnosticCollection diagnostics)
         {
             var fullPath = Path.GetFullPath(file.Path);
             if (!paths.Add(fullPath))
@@ -468,7 +468,7 @@ namespace Tritone.Editor.Tables
                 diagnostics.Error("TRT-TABLE-4001", $"Generated output path '{file.Path}' is duplicated.", new TableSourceLocation(file.Path, 0, 0));
                 return;
             }
-            outputs.Add(file);
+            outputs.Add((fullPath, file.Content));
         }
     }
 }

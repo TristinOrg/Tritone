@@ -41,21 +41,18 @@ namespace Tritone.Editor.CodeGeneration
                 ? DefaultOutputPath
                 : schema.OutputPath;
             var expectedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var changed       = false;
+            var outputs       = new List<(string Path, string Content)>(schema.Messages.Length + 1);
             for (int i = 0, cnt = schema.Messages.Length; i < cnt; i++)
             {
                 var message = schema.Messages[i];
                 var path    = Path.Combine(outputPath, message.Name + "Message.Generated.cs");
                 expectedFiles.Add(Path.GetFullPath(path));
-                changed |= GeneratedFileWriter.WriteIfChanged(
-                    path,
-                    BuildMessage(schema.Namespace, message));
+                outputs.Add((path, BuildMessage(schema.Namespace, message)));
             }
             var registryPath = Path.Combine(outputPath, "NetworkMessages.Generated.cs");
             expectedFiles.Add(Path.GetFullPath(registryPath));
-            changed |= GeneratedFileWriter.WriteIfChanged(
-                registryPath,
-                BuildRegistry(schema));
+            outputs.Add((registryPath, BuildRegistry(schema)));
+            var changed = GeneratedFileWriter.Commit(outputs);
             changed |= RemoveStaleFiles(outputPath, expectedFiles);
             return changed;
         }
