@@ -160,6 +160,20 @@ namespace Tritone.Tests
         }
 
         [Test]
+        public void Stop_ReleasesOutstandingAssetsDespiteAProviderFailure()
+        {
+            TestAssetProvider provider = new() { FailFirstRelease = true };
+            using var app = CreateApplication(provider, out _);
+            using var scope = app.Services.GetRequired<IAssetService>().CreateScope();
+            scope.Load<AssetTestData>("A");
+            scope.Load<AssetTestData>("B");
+
+            Assert.Throws<AggregateException>(app.Stop);
+            Assert.AreEqual(2, provider.ReleaseCount);
+            Assert.DoesNotThrow(scope.Dispose);
+        }
+
+        [Test]
         public void InvalidProviderResult_ReleasesOncePerLoadAndAllowsRetry()
         {
             TestAssetProvider provider = new(true);
@@ -246,6 +260,7 @@ namespace Tritone.Tests
 
             // Gets the number of zero-reference provider releases.
             internal int ReleaseCount { get; private set; }
+            internal bool FailFirstRelease { get; set; }
 
             /// <summary>
             /// Initializes a provider with optional delayed asynchronous completion.
@@ -278,6 +293,8 @@ namespace Tritone.Tests
             public void Release(object asset)
             {
                 ReleaseCount++;
+                if (FailFirstRelease && ReleaseCount == 1)
+                    throw new InvalidOperationException("Test provider failed to release.");
             }
 
             /// <summary>

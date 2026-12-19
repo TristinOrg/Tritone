@@ -136,7 +136,7 @@ namespace Tritone.Unity.Assets
         /// </summary>
         internal void Release(AssetKey key)
         {
-            if (!mEntries.TryGetValue(key, out var entry) || entry.ReferenceCount < 1)
+            if (mStopped || !mEntries.TryGetValue(key, out var entry) || entry.ReferenceCount < 1)
                 return;
 
             entry.ReferenceCount--;
@@ -149,12 +149,22 @@ namespace Tritone.Unity.Assets
         protected override void OnStop()
         {
             mStopped = true;
-            foreach (var pair in mEntries)
+            CleanupErrors errors = default;
+            foreach (var entry in mEntries.Values)
             {
-                if (pair.Value.Asset != null)
-                    ReleaseProviderAsset(pair.Value, pair.Value.Asset);
+                if (entry.Asset == null)
+                    continue;
+                try
+                {
+                    ReleaseProviderAsset(entry, entry.Asset);
+                }
+                catch (Exception error)
+                {
+                    errors.Add(error);
+                }
             }
             mEntries.Clear();
+            errors.ThrowIfAny();
         }
 
         /// <summary>
