@@ -28,6 +28,7 @@ namespace Tritone.Kernel
         /// <param name="listener">The listener invoked when the event is published.</param>
         public void Bind(Event eventSource, Action listener)
         {
+            mContext.Scope.ThrowIfDisposed();
             mContext.Scope.Own(
                 eventSource?.Bind(listener) ??
                 throw new ArgumentNullException(nameof(eventSource)));
@@ -41,6 +42,7 @@ namespace Tritone.Kernel
         /// <param name="listener">The listener invoked when the event is published.</param>
         public void Bind<T1>(Event<T1> eventSource, Action<T1> listener)
         {
+            mContext.Scope.ThrowIfDisposed();
             mContext.Scope.Own(
                 eventSource?.Bind(listener) ??
                 throw new ArgumentNullException(nameof(eventSource)));
@@ -55,6 +57,7 @@ namespace Tritone.Kernel
         /// <param name="listener">The listener invoked when the event is published.</param>
         public void Bind<T1, T2>(Event<T1, T2> eventSource, Action<T1, T2> listener)
         {
+            mContext.Scope.ThrowIfDisposed();
             mContext.Scope.Own(
                 eventSource?.Bind(listener) ??
                 throw new ArgumentNullException(nameof(eventSource)));
@@ -71,6 +74,7 @@ namespace Tritone.Kernel
         public void Bind<T1, T2, T3>(Event<T1, T2, T3> eventSource,
                                      Action<T1, T2, T3> listener)
         {
+            mContext.Scope.ThrowIfDisposed();
             mContext.Scope.Own(
                 eventSource?.Bind(listener) ??
                 throw new ArgumentNullException(nameof(eventSource)));
@@ -88,6 +92,7 @@ namespace Tritone.Kernel
         public void Bind<T1, T2, T3, T4>(Event<T1, T2, T3, T4> eventSource,
                                          Action<T1, T2, T3, T4> listener)
         {
+            mContext.Scope.ThrowIfDisposed();
             mContext.Scope.Own(
                 eventSource?.Bind(listener) ??
                 throw new ArgumentNullException(nameof(eventSource)));

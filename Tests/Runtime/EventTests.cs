@@ -9,6 +9,22 @@ namespace Tritone.Kernel.Tests
     public sealed class EventTests
     {
         [Test]
+        public void Bind_AfterStopDoesNotLeaveAnUnownedListener()
+        {
+            Event<int> source = new();
+            EventConsumerModule consumer = new(source);
+            using var application = new GameApplicationBuilder().AddModule(consumer).Build();
+            application.Start();
+            var events = consumer.Events;
+            application.Stop();
+
+            var received = 0;
+            Assert.Throws<System.ObjectDisposedException>(() => events.Bind(source, value => received += value));
+            source.Publish(7);
+            Assert.AreEqual(0, received);
+        }
+
+        [Test]
         public void Clear_InvalidatesBindingsBeforeTheSameListenerIsRegisteredAgain()
         {
             Event<int> source = new();
@@ -99,6 +115,7 @@ namespace Tritone.Kernel.Tests
             /// Gets the sum of values received before shutdown.
             /// </summary>
             internal int Total { get; private set; }
+            internal EventCapability Events => Context.Events;
 
             /// <summary>
             /// Binds the listener through ModuleBase lifetime management.

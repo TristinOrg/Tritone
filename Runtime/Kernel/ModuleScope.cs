@@ -24,12 +24,17 @@ namespace Tritone.Kernel
         {
             if (resource == null)
                 throw new ArgumentNullException(nameof(resource));
-            if (mDisposed)
-                throw new ObjectDisposedException(nameof(ModuleScope));
+            ThrowIfDisposed();
 
             mResources ??= new List<IDisposable>(4);
             mResources.Add(resource);
             return resource;
+        }
+
+        internal void ThrowIfDisposed()
+        {
+            if (mDisposed)
+                throw new ObjectDisposedException(nameof(ModuleScope));
         }
 
         /// <summary>
