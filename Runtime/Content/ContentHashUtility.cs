@@ -30,6 +30,7 @@ namespace Tritone.Content
             if (string.IsNullOrWhiteSpace(filePath))
                 throw new ArgumentException("A file path is required.", nameof(filePath));
 
+            cancellationToken.ThrowIfCancellationRequested();
             var buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
             try
             {

@@ -330,6 +330,30 @@ namespace Tritone.Tests
             });
         }
 
+        [UnityTest]
+        public IEnumerator UpdateAsync_RechecksCancellationAfterFetchingAnUnchangedManifest()
+        {
+            return RunAsync(async () =>
+            {
+                var bytes = new byte[] { 1 };
+                var source = new MemoryContentUpdateSource(mSerializer);
+                source.SetContent(CreateManifest("1", "ui.bundle", bytes), "ui.bundle", bytes);
+                var updater = new ContentUpdater(new ContentUpdateSettings(mRootPath), source, mSerializer);
+                await updater.UpdateAsync();
+                using var cancellation = new CancellationTokenSource();
+                source.OnManifestRead = cancellation.Cancel;
+                try
+                {
+                    await updater.UpdateAsync(cancellationToken: cancellation.Token);
+                    Assert.Fail("Cancellation during the manifest fetch must be observed.");
+                }
+                catch (OperationCanceledException)
+                {
+                    Assert.AreEqual(1, source.DownloadCount);
+                }
+            });
+        }
+
         /// <summary>
         /// Advances one asynchronous test without blocking the Unity synchronization context.
         /// </summary>
@@ -406,6 +430,8 @@ namespace Tritone.Tests
         // Stores the serialized remote manifest.
         private string mManifestContent;
 
+        internal Action OnManifestRead { get; set; }
+
         // Gets the number of completed bundle downloads.
         internal int DownloadCount { get; private set; }
 
@@ -443,6 +469,7 @@ namespace Tritone.Tests
         public Task<string> GetManifestAsync(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            OnManifestRead?.Invoke();
             return Task.FromResult(mManifestContent);
         }
 

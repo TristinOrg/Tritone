@@ -87,12 +87,14 @@ namespace Tritone.Content
             cancellationToken.ThrowIfCancellationRequested();
             var localManifest = LoadLocalManifest();
             var remoteContent = await mSource.GetManifestAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             var remoteManifest = mSerializer.Deserialize(remoteContent) ??
                                  throw new InvalidDataException("The manifest serializer returned null.");
             mSettings.ValidateBundlePaths(remoteManifest);
             var plan = ContentUpdatePlanner.CreatePlan(localManifest,
                                                        remoteManifest,
                                                        CanReuseLocalFile);
+            cancellationToken.ThrowIfCancellationRequested();
             if (!plan.HasChanges)
             {
                 Report(progress, EContentUpdateStage.Completed, null, 0, 0, 0, 0);
@@ -217,6 +219,7 @@ namespace Tritone.Content
                     },
                     cancellationToken);
 
+                cancellationToken.ThrowIfCancellationRequested();
                 Report(progress,
                        EContentUpdateStage.Verifying,
                        bundle.FileName,
