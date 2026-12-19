@@ -2,7 +2,6 @@ using AfterHours.Generated.Network;
 using Tritone.Kernel;
 using Tritone.Messaging;
 using Tritone.Networking;
-using Tritone.Unity.Assets;
 using UnityEngine;
 
 namespace AfterHours.Bootstrap
@@ -14,6 +13,8 @@ namespace AfterHours.Bootstrap
         [SerializeField] private bool mObserveProtocol;
         private INetworkService mNetwork;
         private INetworkScope mMessages;
+        private int mGeneration;
+        private bool mResetting;
 
         public bool ObservesProtocol => mObserveProtocol;
         protected override string LabId => mObserveProtocol ? "protocol-handshake-reconnect" : "NetworkDesk";
@@ -44,17 +45,22 @@ namespace AfterHours.Bootstrap
                 .UseProtocolHandshake(NetworkMessages.Protocol, 5d)
                 .UseHeartbeat<NightPing, NightPong>(() => new NightPing { Nonce = ++sPingNonce }, 3d, 9d)
                 .UseReconnect(4, 1d, 1.8d, 8d);
-            builder.UseAssets().UseTcpNetwork(serializer, maximumFrameSize: 1024 * 1024, options: options);
+            builder.UseTcpNetwork(serializer, maximumFrameSize: 1024 * 1024, options: options);
         }
 
         protected override async void RunProbe()
         {
+            if (mResetting)
+                return;
+            var generation = mGeneration;
             try
             {
                 if (mNetwork.State is ENetworkState.Handshaking or ENetworkState.Connecting or ENetworkState.Reconnecting)
                     return;
                 if (mNetwork.State != ENetworkState.Connected)
                     await mNetwork.ConnectAsync("127.0.0.1", 27831);
+                if (generation != mGeneration)
+                    return;
                 if (mObserveProtocol)
                 {
                     SetResult("Protocol accepted. Stop the relay to see reconnect attempts, then restart it.");
@@ -67,12 +73,18 @@ namespace AfterHours.Bootstrap
             }
             catch (System.Exception exception)
             {
+                if (generation != mGeneration)
+                    return;
                 SetResult("OFFLINE / Start the optional local relay, then retry.\n" + exception.Message);
             }
         }
 
         protected override async void ResetProbe()
         {
+            if (mResetting)
+                return;
+            mResetting = true;
+            mGeneration++;
             try
             {
                 await mNetwork.DisconnectAsync();
@@ -81,6 +93,10 @@ namespace AfterHours.Bootstrap
             catch (System.Exception exception)
             {
                 SetResult(exception.Message);
+            }
+            finally
+            {
+                mResetting = false;
             }
         }
 
@@ -98,6 +114,7 @@ namespace AfterHours.Bootstrap
 
         protected override void OnDestroy()
         {
+            mGeneration++;
             if (mNetwork != null)
                 mNetwork.StateChanged -= ShowConnectionState;
             mMessages?.Dispose();

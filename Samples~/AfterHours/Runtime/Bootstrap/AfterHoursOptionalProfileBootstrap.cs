@@ -22,30 +22,48 @@ namespace AfterHours.Bootstrap
         {
             AfterHoursInputSource.EnsureEventSystem();
             base.Awake();
-            mAssets = Application.Services.GetRequired<IAssetService>().CreateScope();
             mController = new AfterHoursFeatureLabController(LabId, RunProbe, ResetProbe);
             mController.ShowFor(this);
         }
 
         protected virtual async void RunProbe()
         {
+            if (mAssets != null)
+                return;
+
+            var scope = mAssets = Application.Services.GetRequired<IAssetService>().CreateScope();
             try
             {
-                var asset = await mAssets.LoadAsync<TextAsset>("Tables/clues");
-                SetVisualValue($"{asset.name}\n{asset.text.Length} characters");
-                mController?.SetResult($"ASSET LOADED / {asset.name} / {asset.text.Length} characters through the active provider.");
+                var asset = await scope.LoadAsync<TextAsset>("Tables/clues");
+                if (mAssets != scope)
+                    return;
+                if (asset == null)
+                    throw new InvalidOperationException("The sample clue asset could not be resolved.");
+
+                int length = asset.text.Length;
+                SetVisualValue($"{asset.name}\n{length} characters");
+                SetResult($"ASSET LOADED / {asset.name} / {length} characters through the active provider.");
             }
             catch (Exception exception)
             {
-                mController?.SetResult("ASSET LOAD FAILED / Check the Unity Console for provider setup errors.\n" + exception.Message);
+                if (mAssets != scope)
+                    return;
+                ReleaseAssets();
+                SetResult("ASSET LOAD FAILED / Check the Unity Console for provider setup errors.\n" + exception.Message);
             }
         }
 
         protected virtual void ResetProbe()
         {
-            mAssets?.Dispose();
-            mAssets = Application.Services.GetRequired<IAssetService>().CreateScope();
-            mController?.ResetResult();
+            ReleaseAssets();
+            ResetVisual();
+        }
+
+        private void ReleaseAssets()
+        {
+            var scope = mAssets;
+            mAssets = null;
+            scope?.Dispose();
         }
 
         protected void SetResult(string value) => mController?.SetResult(value);
@@ -57,9 +75,8 @@ namespace AfterHours.Bootstrap
         protected override void OnDestroy()
         {
             mController?.Dispose();
-            mAssets?.Dispose();
             mController = null;
-            mAssets = null;
+            ReleaseAssets();
             base.OnDestroy();
         }
     }
