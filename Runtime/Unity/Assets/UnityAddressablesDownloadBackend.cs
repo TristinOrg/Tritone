@@ -20,7 +20,7 @@ namespace Tritone.Unity.Assets
             {
                 var size = await AddressablesOperation.WaitAsync(handle);
                 cancellationToken.ThrowIfCancellationRequested();
-                ValidateOperation(handle.Status, handle.OperationException, "get Addressables download size");
+                AddressablesOperation.Validate(handle, "get Addressables download size");
                 return size;
             }
             finally
@@ -44,7 +44,7 @@ namespace Tritone.Unity.Assets
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
-                ValidateOperation(handle.Status, handle.OperationException, "download Addressables dependencies");
+                AddressablesOperation.Validate(handle, "download Addressables dependencies");
                 ReportProgress(handle, progress);
             }
             finally
@@ -62,7 +62,7 @@ namespace Tritone.Unity.Assets
             {
                 var cleared = await AddressablesOperation.WaitAsync(handle);
                 cancellationToken.ThrowIfCancellationRequested();
-                ValidateOperation(handle.Status, handle.OperationException, "clear Addressables dependency cache");
+                AddressablesOperation.Validate(handle, "clear Addressables dependency cache");
                 return cleared;
             }
             finally
@@ -83,20 +83,6 @@ namespace Tritone.Unity.Assets
 
             var status = handle.GetDownloadStatus();
             progress.Invoke(new AddressablesDownloadProgress(status.DownloadedBytes, status.TotalBytes));
-        }
-
-        /// <summary>
-        /// Converts an unsuccessful Addressables operation into one stable framework exception.
-        /// </summary>
-        /// <param name="status">The completed operation status.</param>
-        /// <param name="exception">The optional Addressables failure.</param>
-        /// <param name="operation">The human-readable operation description.</param>
-        private static void ValidateOperation(AsyncOperationStatus status, Exception exception, string operation)
-        {
-            if (status == AsyncOperationStatus.Succeeded)
-                return;
-
-            throw new InvalidOperationException($"Failed to {operation}.", exception);
         }
     }
 }

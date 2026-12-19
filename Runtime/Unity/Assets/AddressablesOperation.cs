@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using UnityEngine.ResourceManagement.AsyncOperations;
 
@@ -8,6 +9,12 @@ namespace Tritone.Unity.Assets
     /// </summary>
     internal static class AddressablesOperation
     {
+        internal static void Validate(AsyncOperationHandle handle, string operation)
+        {
+            if (handle.Status != AsyncOperationStatus.Succeeded)
+                throw new InvalidOperationException($"Failed to {operation}.", handle.OperationException);
+        }
+
         internal static Task<TResult> WaitAsync<TResult>(AsyncOperationHandle<TResult> handle)
         {
             if (handle.IsDone)
