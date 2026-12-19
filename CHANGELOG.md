@@ -8,12 +8,24 @@ All notable changes to Tritone are documented in this file. The format follows K
 
 - Feature Playground with 25 interactive feature scenes, a multilingual Hub and automatic Editor preparation.
 - Editor content builds for a single bundle from explicit asset mappings.
+- A Windows PlayMode runner that builds sample content in a temporary project and verifies each scene from the Hub.
+
+### Changed
+
+- Each feature scene shows localized controls, an expected outcome and a live result. The Hub keeps its position when switching languages or returning from a scene.
+- Bundle registration validates the dependency graph once and caches load orders on demand. Update checks now read matching local files to detect corruption even when file sizes agree.
+- Tween scheduling skips idle scans and removes completed handles without searching all owned tweens. Pool, audio and UI paths reuse more of their existing state.
+- Table and network generation stage output as one batch, preserve unrelated files and report invalid input before publishing.
 
 ### Fixed
 
 - Sample registration preserves host scene order and enabled flags.
 - Demo bundles use an isolated output folder and recover from missing target settings or truncated files.
 - English, Chinese and Japanese demo instructions now match automatic setup.
+- Application startup, flow transitions and shutdown now release owned resources even when individual callbacks fail.
+- Entity handles stay bound to their world. Timer replacement, listener removal and input dispatch keep consistent state during callbacks.
+- Network sessions isolate reconnects, handshakes, pending requests and late transport completions.
+- Window activation, asynchronous asset and scene loading, cancellation, save recovery and content rollback preserve ownership across failures.
 
 ## [0.2.0] - 2026-10-29
 
