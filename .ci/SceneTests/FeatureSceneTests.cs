@@ -32,6 +32,19 @@ namespace AfterHours.Tests.PlayMode
             if (SceneManager.GetActiveScene().path != Hub)
                 yield return SceneManager.LoadSceneAsync(Hub);
 
+            var list = Find<ScrollRect>("Feature Index");
+            list.verticalNormalizedPosition = 0.4f;
+            if (sceneName == "ApplicationLab")
+            {
+                var card = GameObject.Find("Feature - application-composition");
+                Click("Language - zh-CN");
+                Assert.That(GameObject.Find("Feature - application-composition"), Is.SameAs(card));
+                Assert.That(Find<Text>("Feature - application-composition/Title/Text").text, Is.EqualTo("应用生命周期"));
+                Click("Language - ja-JP");
+                Assert.That(Find<Text>("Feature - application-composition/Title/Text").text, Is.EqualTo("アプリのライフサイクル"));
+                Click("Language - en-US");
+                Assert.That(list.verticalNormalizedPosition, Is.EqualTo(0.4f).Within(0.01f));
+            }
             var catalog = AfterHoursFeatureCatalog.Load();
             var feature = catalog.Find(sceneName);
             Assert.That(feature, Is.Not.Null, sceneName);
@@ -83,6 +96,7 @@ namespace AfterHours.Tests.PlayMode
             Click("After Hours Feature Lab/Background/Footer/Back To Hub");
             yield return WaitFor(() => SceneManager.GetActiveScene().path == Hub, sceneName + " return");
             yield return null;
+            Assert.That(Find<ScrollRect>("Feature Index").verticalNormalizedPosition, Is.EqualTo(0.4f).Within(0.01f));
             Assert.That(TritoneBootstrap.Current, Is.Null, sceneName);
             Assert.That(Object.FindObjectsOfType<EventSystem>(), Has.Length.EqualTo(1), sceneName);
         }

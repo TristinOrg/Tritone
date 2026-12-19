@@ -18,10 +18,15 @@ namespace AfterHours.UI
         private static readonly Color Muted = new Color(0.56f, 0.68f, 0.68f, 1f);
         private static readonly Color Signal = new Color(0.28f, 0.79f, 0.73f, 1f);
 
+        private static float sScrollPosition = 1f;
+        private ScrollRect mList;
         private GameObject mRoot;
         private Text mStatus;
         private readonly List<Action<string>> mLanguageBindings = new();
         private string mLocale;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetNavigation() => sScrollPosition = 1f;
 
         public void Show()
         {
@@ -72,8 +77,7 @@ namespace AfterHours.UI
             scrollRect.movementType = ScrollRect.MovementType.Clamped;
 
             var viewport = Rect("Viewport", scrollRect.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            viewport.gameObject.AddComponent<Image>().color = new Color(1f, 1f, 1f, 0.015f);
-            viewport.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            viewport.gameObject.AddComponent<RectMask2D>();
             var content = Rect("Content", viewport, new Vector2(0f, 1f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero);
             content.pivot = new Vector2(0.5f, 1f);
             content.anchoredPosition = Vector2.zero;
@@ -91,7 +95,8 @@ namespace AfterHours.UI
             Populate(content, catalog.Features);
             RefreshLabels();
             Canvas.ForceUpdateCanvases();
-            scrollRect.verticalNormalizedPosition = 1f;
+            mList = scrollRect;
+            mList.verticalNormalizedPosition = sScrollPosition;
         }
 
         private void AddLanguageOption(RectTransform header, string label, string locale, float left)
@@ -197,6 +202,7 @@ namespace AfterHours.UI
                                    "Tritone / After Hours / Open Sample Hub でシーンを登録してください。"));
                 return;
             }
+            sScrollPosition = Mathf.Clamp01(mList.verticalNormalizedPosition);
             SceneManager.LoadScene(sceneIndex);
         }
 
@@ -243,6 +249,7 @@ namespace AfterHours.UI
         {
             if (mRoot != null) UnityEngine.Object.Destroy(mRoot);
             mRoot = null;
+            mList = null;
             mStatus = null;
             mLanguageBindings.Clear();
         }
