@@ -147,14 +147,14 @@ namespace Tritone.Kernel
         public void Configure(ModuleContext context)
         {
             mContext = context ?? throw new ArgumentNullException(nameof(context));
-            Logger   = mContext.Activate(GetType(), LogLevel);
             try
             {
+                Logger = mContext.Activate(GetType(), LogLevel);
                 OnConfigure(mContext.Services);
             }
-            catch
+            catch (Exception failure)
             {
-                ReleaseContext();
+                ReleaseContext(failure);
                 throw;
             }
         }
@@ -176,10 +176,12 @@ namespace Tritone.Kernel
             {
                 OnStop();
             }
-            finally
+            catch (Exception failure)
             {
-                ReleaseContext();
+                ReleaseContext(failure);
+                throw;
             }
+            ReleaseContext();
         }
 
         /// <summary>
@@ -730,13 +732,17 @@ namespace Tritone.Kernel
         /// <summary>
         /// Releases this module's composed capabilities and clears retained infrastructure.
         /// </summary>
-        private void ReleaseContext()
+        private void ReleaseContext(Exception failure = null)
         {
             if (mContext == null)
                 return;
             try
             {
                 mContext.Release();
+            }
+            catch (Exception cleanup) when (failure != null)
+            {
+                throw new AggregateException("Module lifecycle and cleanup failed.", failure, cleanup);
             }
             finally
             {

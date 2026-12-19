@@ -11,6 +11,28 @@ namespace Tritone.Tests
     public sealed class ModuleScopeTests
     {
         [Test]
+        public void Stop_ReportsBothModuleAndOwnedResourceFailures()
+        {
+            using var application = new GameApplicationBuilder().AddModule(new FailingStopModule()).Build();
+            application.Start();
+
+            var failures = Assert.Throws<AggregateException>(application.Stop).Flatten();
+            Assert.AreEqual(2, failures.InnerExceptions.Count);
+            Assert.IsInstanceOf<ArgumentException>(failures.InnerExceptions[0]);
+            Assert.IsInstanceOf<InvalidOperationException>(failures.InnerExceptions[1]);
+        }
+
+        private sealed class FailingStopModule : ModuleBase
+        {
+            protected override void OnConfigure(IServiceRegistry services)
+            {
+                Context.Scope.Own(new TestResource(1, new List<int>(), true));
+            }
+
+            protected override void OnStop() => throw new ArgumentException("Expected module failure.");
+        }
+
+        [Test]
         public void Dispose_ReleasesAllResourcesInReverseOrder()
         {
             List<int> order = new();
