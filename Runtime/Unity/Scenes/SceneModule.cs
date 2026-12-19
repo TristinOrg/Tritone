@@ -103,6 +103,7 @@ namespace Tritone.Unity.Scenes
 
             mPendingModuleType = moduleType;
             mPendingSceneName  = sceneName;
+
             // A synchronous backend can invoke progress or module hooks before returning a task.
             TaskCompletionSource<object> completion = new();
             mSwitchTask = completion.Task;
@@ -154,8 +155,9 @@ namespace Tritone.Unity.Scenes
             try
             {
                 var sameScene = string.Equals(previousScene, sceneName, StringComparison.Ordinal) ||
-                                !string.IsNullOrEmpty(previousScene) && mBackend is ISceneIdentity identity &&
-                                identity.IsSameScene(previousScene, sceneName);
+                                (!string.IsNullOrEmpty(previousScene) &&
+                                 mBackend is ISceneIdentity identity &&
+                                 identity.IsSameScene(previousScene, sceneName));
                 if (!sameScene && !mBackend.IsLoaded(sceneName))
                 {
                     loadedTarget = true;

@@ -64,9 +64,7 @@ namespace Tritone.Unity.Assets
                 if (downloadBytes < 0)
                     throw new InvalidOperationException("The Addressables download backend returned a negative byte count.");
                 if (downloadBytes == 0)
-                {
                     progress?.Invoke(new AddressablesDownloadProgress(0, 0));
-                }
                 else
                     await mBackend.DownloadDependenciesAsync(key, progress, downloadSource.Token);
                 downloadSource.Token.ThrowIfCancellationRequested();

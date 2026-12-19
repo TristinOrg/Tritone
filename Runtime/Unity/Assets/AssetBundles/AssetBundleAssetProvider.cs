@@ -314,5 +314,4 @@ namespace Tritone.Unity.Assets.AssetBundles
             LoadOrder = loadOrder;
         }
     }
-
 }

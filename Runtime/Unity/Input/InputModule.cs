@@ -21,6 +21,8 @@ namespace Tritone.Unity.Input
 
         // Indicates whether this module has stopped.
         private bool mStopped;
+
+        // Defer removal until the last active dispatch exits.
         private int mDispatchDepth;
         private bool mNeedsCompaction;
 

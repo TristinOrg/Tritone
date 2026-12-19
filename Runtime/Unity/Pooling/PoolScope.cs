@@ -15,10 +15,10 @@ namespace Tritone.Unity.Pooling
         // Maps borrowed object identities to their list indices.
         private readonly Dictionary<object, int> mIndices = new(ReferenceComparer.Instance);
 
-        internal bool IsDisposed => mPoolModule == null;
-
         // Stores the shared pool module.
         private PoolModule mPoolModule;
+
+        internal bool IsDisposed => mPoolModule == null;
 
         /// <summary>
         /// Initializes one ownership scope backed by the shared pool module.

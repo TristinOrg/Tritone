@@ -27,6 +27,7 @@ namespace Tritone.Unity.UI
 
         // Maps concrete window types to their definitions and runtime state.
         private readonly Dictionary<Type, WindowRecord> mWindows = new();
+        // Maps instantiated window roots back to their cached views.
         private readonly Dictionary<GameObject, WindowRecord> mInstances = new(ReferenceComparer.Instance);
 
         // Stores the scene UI layer root.
@@ -344,8 +345,8 @@ namespace Tritone.Unity.UI
             if (prefab == null)
                 throw new InvalidOperationException($"Window prefab for {windowType.Name} is null.");
 
-            var parent = mRoot.GetLayer(record.Definition.Layer);
-            var stage  = prefab.activeSelf && typeof(IUICompositionHost).IsAssignableFrom(windowType);
+            var parent   = mRoot.GetLayer(record.Definition.Layer);
+            var stage    = prefab.activeSelf && typeof(IUICompositionHost).IsAssignableFrom(windowType);
             var instance = Object.Instantiate(prefab, stage ? GetInactiveParent() : parent, false);
             try
             {
@@ -453,8 +454,8 @@ namespace Tritone.Unity.UI
             record.Version++;
             record.OpenOperation = null;
 
-            var instance         = record.Instance;
-            var instanceObject   = record.InstanceObject;
+            var instance       = record.Instance;
+            var instanceObject = record.InstanceObject;
             if (!ReferenceEquals(instanceObject, null))
                 mInstances.Remove(instanceObject);
             record.Instance       = null;

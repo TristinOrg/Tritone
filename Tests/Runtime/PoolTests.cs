@@ -352,6 +352,7 @@ namespace Tritone.Tests
     public sealed class PoolTestComponent : MonoBehaviour, IPoolable
     {
         internal bool FailDespawn;
+
         // Gets the number of spawns received by this component.
         public int SpawnCount { get; private set; }
 
