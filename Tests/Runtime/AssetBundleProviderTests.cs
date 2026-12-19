@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Tritone.Unity.Assets.AssetBundles;
@@ -98,6 +99,15 @@ namespace Tritone.Tests
 
             Assert.Throws<InvalidOperationException>(() =>
                 new AssetBundleAssetProvider(registry, new FakeBundleSource()));
+        }
+
+        [Test]
+        public void FileSource_RejectsParentPathsOnTheCurrentPlatform()
+        {
+            FileAssetBundleSource source = new(Path.Combine(Path.GetTempPath(), "TritoneBundles"));
+            Assert.Throws<InvalidOperationException>(() => source.LoadBundle("bundle", "../other/data"));
+            if (Path.DirectorySeparatorChar == '/')
+                Assert.Throws<InvalidOperationException>(() => source.LoadBundleAsync("bundle", "../tritonebundles/data"));
         }
 
         [Test]

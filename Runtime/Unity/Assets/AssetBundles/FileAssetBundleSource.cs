@@ -59,7 +59,10 @@ namespace Tritone.Unity.Assets.AssetBundles
         private string GetValidatedPath(string fileName)
         {
             var path = Path.GetFullPath(Path.Combine(mRootPath, fileName));
-            if (!path.StartsWith(mRootPath, StringComparison.OrdinalIgnoreCase))
+            var comparison = Path.DirectorySeparatorChar == '\\'
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+            if (!path.StartsWith(mRootPath, comparison))
                 throw new InvalidOperationException($"AssetBundle file '{fileName}' escapes the configured root directory.");
             return path;
         }
