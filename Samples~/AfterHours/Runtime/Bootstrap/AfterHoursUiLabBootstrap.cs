@@ -5,7 +5,6 @@ using Tritone.Unity;
 using Tritone.Unity.Assets;
 using Tritone.Unity.UI;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace AfterHours.Bootstrap
@@ -23,7 +22,7 @@ namespace AfterHours.Bootstrap
 
         protected override void Awake()
         {
-            EnsureEventSystem();
+            AfterHoursInputSource.EnsureEventSystem();
             CreateRoot();
             base.Awake();
             mUI = Application.Services.GetRequired<IUIService>();
@@ -102,12 +101,6 @@ namespace AfterHours.Bootstrap
             layer.offsetMin = Vector2.zero;
             layer.offsetMax = Vector2.zero;
             return layer;
-        }
-
-        private static void EnsureEventSystem()
-        {
-            if (FindObjectOfType<EventSystem>() == null)
-                new GameObject("After Hours Event System", typeof(EventSystem), typeof(StandaloneInputModule));
         }
     }
 }

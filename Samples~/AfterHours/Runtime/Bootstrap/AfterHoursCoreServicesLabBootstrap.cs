@@ -5,7 +5,6 @@ using Tritone.Kernel;
 using Tritone.Timing;
 using Tritone.Unity;
 using UnityEngine;
-using UnityEngine.EventSystems;
 
 namespace AfterHours.Bootstrap
 {
@@ -24,7 +23,7 @@ namespace AfterHours.Bootstrap
 
         protected override void Awake()
         {
-            EnsureEventSystem();
+            AfterHoursInputSource.EnsureEventSystem();
             base.Awake();
             mTimers = Application.Services.GetRequired<ITimerService>().CreateScope();
             mController = new AfterHoursFeatureLabController("TimerLab", RunProbe, ResetProbe);
@@ -68,12 +67,6 @@ namespace AfterHours.Bootstrap
             mController?.Dispose();
             mController = null;
             base.OnDestroy();
-        }
-
-        private static void EnsureEventSystem()
-        {
-            if (FindObjectOfType<EventSystem>() == null)
-                new GameObject("After Hours Event System", typeof(EventSystem), typeof(StandaloneInputModule));
         }
     }
 }

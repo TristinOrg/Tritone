@@ -1,6 +1,5 @@
 using AfterHours.UI;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace AfterHours.Bootstrap
@@ -12,8 +11,7 @@ namespace AfterHours.Bootstrap
 
         private void Awake()
         {
-            if (FindObjectOfType<EventSystem>() == null)
-                new GameObject("After Hours Event System", typeof(EventSystem), typeof(StandaloneInputModule));
+            AfterHoursInputSource.EnsureEventSystem();
             mController = new AfterHoursHubController();
             mController.Show();
         }

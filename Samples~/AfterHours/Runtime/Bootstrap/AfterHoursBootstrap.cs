@@ -22,7 +22,6 @@ using Tritone.Timing;
 using Tritone.Tweening;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace AfterHours.Bootstrap
@@ -44,7 +43,7 @@ namespace AfterHours.Bootstrap
         protected override void Awake()
         {
             mScreen = new AfterHoursScreenController();
-            EnsureEventSystem();
+            AfterHoursInputSource.EnsureEventSystem();
             mDiagnostics = gameObject.AddComponent<RuntimeDiagnosticsOverlay>();
             mDiagnostics.ToggleKey = KeyCode.F3;
             mDiagnostics.Visible = false;
@@ -114,16 +113,6 @@ namespace AfterHours.Bootstrap
         {
             mScreen?.Dispose();
             base.OnDestroy();
-        }
-
-        private static void EnsureEventSystem()
-        {
-            if (FindObjectOfType<EventSystem>() != null)
-                return;
-            var eventSystem = new GameObject("After Hours Event System",
-                                             typeof(EventSystem),
-                                             typeof(StandaloneInputModule));
-            DontDestroyOnLoad(eventSystem);
         }
     }
 

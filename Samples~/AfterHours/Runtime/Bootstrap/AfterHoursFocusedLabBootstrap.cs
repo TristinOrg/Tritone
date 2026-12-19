@@ -20,7 +20,6 @@ using Tritone.Unity.Saves;
 using Tritone.Unity.Settings;
 using Tritone.Unity.Tables;
 using UnityEngine;
-using UnityEngine.EventSystems;
 
 namespace AfterHours.Bootstrap
 {
@@ -90,8 +89,7 @@ namespace AfterHours.Bootstrap
 
         protected override void Awake()
         {
-            if (FindObjectOfType<EventSystem>() == null)
-                new GameObject("After Hours Event System", typeof(EventSystem), typeof(StandaloneInputModule));
+            AfterHoursInputSource.EnsureEventSystem();
 
             base.Awake();
             mController = new AfterHoursFeatureLabController(mFeatureId, RunDemo, ResetDemo);
