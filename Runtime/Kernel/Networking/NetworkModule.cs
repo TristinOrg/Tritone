@@ -79,7 +79,7 @@ namespace Tritone.Networking
         // Stores the most recently requested endpoint.
         private string mHost;
         private int mPort;
-        private bool mManualDisconnect;
+        private volatile bool mManualDisconnect;
         private bool mReconnectPending;
         private bool mReconnectRunning;
         private int mReconnectAttempts;
@@ -250,7 +250,7 @@ namespace Tritone.Networking
             }
         }
 
-        private bool CanDispatch => !mStopped &&
+        private bool CanDispatch => !mStopped && !mManualDisconnect &&
                                     mTransport.State == ENetworkState.Connected &&
                                     (mHandshake == null || mHandshakeComplete);
 
@@ -404,23 +404,23 @@ namespace Tritone.Networking
             }
             catch (Exception exception)
             {
-                // A manual disconnect or a new attempt owns the transport now.
-                if (mConnection != connection)
+                // A transport can finish ConnectAsync after a manual disconnect. Close
+                // that late socket only if a newer connection has not taken ownership.
+                if (mConnection == connection ||
+                    (mManualDisconnect && !mStopped && mConnection == null &&
+                     mTransport.State == ENetworkState.Connected))
                 {
-                    if (!reconnect)
-                        throw;
-                    return;
+                    mHandshakeRunning = false;
+                    try
+                    {
+                        await mTransport.DisconnectAsync();
+                    }
+                    catch (Exception cleanup)
+                    {
+                        Logger.Error("Could not close the failed network connection.", cleanup);
+                    }
                 }
 
-                mHandshakeRunning = false;
-                try
-                {
-                    await mTransport.DisconnectAsync();
-                }
-                catch (Exception cleanup)
-                {
-                    Logger.Error("Network disconnect after failed connection failed.", cleanup);
-                }
                 if (mConnection != connection)
                 {
                     if (!reconnect)

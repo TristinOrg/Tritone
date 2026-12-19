@@ -15,6 +15,27 @@ namespace Tritone.Tests
     public sealed class NetworkTests
     {
         [Test]
+        public void Disconnect_ClosesLateTransportSuccessWithoutRestartingReconnects()
+        {
+            TaskCompletionSource<bool> connecting = new();
+            TestTransport transport = new() { ConnectTask = connecting.Task };
+            using var application = new GameApplicationBuilder()
+                .UseNetwork(new MessageSerializer(), transport, new NetworkSessionOptions().UseReconnect(3, 0))
+                .Build();
+            application.Start();
+            var network = application.Services.GetRequired<INetworkService>();
+            var pending = network.ConnectAsync("localhost", 9000);
+
+            network.DisconnectAsync().GetAwaiter().GetResult();
+            connecting.SetResult(true);
+            application.Update(default);
+
+            Assert.IsTrue(pending.IsCanceled);
+            Assert.AreEqual(ENetworkState.Disconnected, transport.State);
+            Assert.AreEqual(1, transport.ConnectCount);
+        }
+
+        [Test]
         public void TcpTransport_RejectsEmptyFramesAndCannotReopenAfterDisposal()
         {
             TcpNetworkTransport transport = new();
@@ -526,6 +547,7 @@ namespace Tritone.Tests
         {
             internal byte[] LastSent;
             internal Task SendTask = Task.CompletedTask;
+            internal Task ConnectTask = Task.CompletedTask;
             internal bool Disposed;
             internal int ConnectCount;
 
@@ -545,11 +567,12 @@ namespace Tritone.Tests
             public event Action<byte[]> Received;
             public event Action<Exception> Faulted;
 
-            public Task ConnectAsync(string host, int port)
+            public async Task ConnectAsync(string host, int port)
             {
                 ConnectCount++;
+                CurrentState = ENetworkState.Connecting;
+                await ConnectTask;
                 CurrentState = ENetworkState.Connected;
-                return Task.CompletedTask;
             }
 
             public Task SendAsync(byte[] frame)
