@@ -36,3 +36,6 @@ Samples~/AfterHours.meta
 ### Graphify
 graphify-out/
 graphify-out.meta
+
+# Machine-specific Codex hook commands
+.codex/hooks.json
