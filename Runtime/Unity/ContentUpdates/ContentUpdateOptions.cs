@@ -74,10 +74,9 @@ namespace Tritone.Unity.ContentUpdates
         /// <returns>An equivalent URI ending in a slash.</returns>
         private static Uri EnsureTrailingSlash(Uri uri)
         {
-            var value = uri.AbsoluteUri;
-            return value.EndsWith("/", StringComparison.Ordinal)
+            return uri.AbsolutePath.EndsWith("/", StringComparison.Ordinal)
                 ? uri
-                : new Uri(value + "/", UriKind.Absolute);
+                : new Uri(uri.GetLeftPart(UriPartial.Path) + "/" + uri.Query + uri.Fragment, UriKind.Absolute);
         }
     }
 }

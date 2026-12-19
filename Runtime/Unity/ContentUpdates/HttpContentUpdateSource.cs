@@ -156,7 +156,7 @@ namespace Tritone.Unity.ContentUpdates
         /// </summary>
         /// <param name="fileName">The validated portable relative bundle file name.</param>
         /// <returns>The complete escaped bundle URI.</returns>
-        private Uri CreateBundleUri(string fileName)
+        internal Uri CreateBundleUri(string fileName)
         {
             var segments = fileName.Split('/');
             StringBuilder builder = new(fileName.Length + 16);
@@ -166,7 +166,9 @@ namespace Tritone.Unity.ContentUpdates
                     builder.Append('/');
                 builder.Append(Uri.EscapeDataString(segments[i]));
             }
-            return new Uri(mOptions.RemoteBundleRootUri, builder.ToString());
+            var root = mOptions.RemoteBundleRootUri;
+            builder.Append(root.Query);
+            return new Uri(root, builder.ToString());
         }
     }
 }
