@@ -43,6 +43,14 @@ public sealed class GameBootstrap : TritoneBootstrap
 
 Attach the bootstrap to one object in the startup scene. It starts before normal behaviours, survives scene changes, forwards Unity update stages, and disposes the application when destroyed.
 
+## Building one demo bundle
+
+Use `ContentBuildPipeline.BuildSingleBundle(options, "demo")` in Editor code
+when a tool needs only the assets mapped in `ContentBuildOptions.Assets`.
+Supply at least one mapping and a dedicated output folder. The generated
+manifest uses those public addresses. Project bundle assignments are preserved.
+The Feature Playground uses this path for `ContentBuilds/AfterHours/Current`.
+
 ## Validation
 
 The package contains EditMode tests and package-level PlayMode smoke tests. The repository CI also verifies manifest metadata, unique Unity GUIDs, matching `.meta` files, and the absence of `UnityEditor` references from runtime source.

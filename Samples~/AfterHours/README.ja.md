@@ -21,7 +21,7 @@
 3. **Tritone → After Hours → Open Sample Hub** を選び、**Play** を押します。サンプルが `Assets/AfterHours` に用意され、シーンが Build Settings に登録されます。
 4. 機能を選び、画面の案内に沿って操作します。**サンプル一覧へ戻る**から別の機能を開けます。
 
-`Assets/AfterHours/Scenes` から各シーンを直接開くこともできます。操作と結果が画面に表示され、配信や通信のデモにはローカル設定手順も表示されます。
+`Assets/AfterHours/Scenes` から各シーンを直接開けます。既存のシーンの順序と有効状態を維持し、Sample Hub を先頭にデモを追加します。
 
 ## シーンを選ぶ
 
@@ -47,11 +47,11 @@
 | `PoolLab` | オブジェクトプール | 3 回クリックして貸出、返却、再貸出を順に試します。ハイライトと、同じインスタンスが再利用されたかを確認します。 |
 | `DataWorkshop` | Tables — 型付きデータの読込 | 生成済み ClueRow Table を読み込み、行数と最初のデータを確認します。 |
 | `ResourcesLab` | Resources 読込 | スコープでテキストを読み込み、文字数を表示して参照を解放します。 |
-| `ContentWorkshop` | コンテンツ更新とトランザクション | オフラインのコンテンツ更新、ステージング、コミット、ロールバックを確認します。 |
+| `ContentWorkshop` | コンテンツ更新とトランザクション | 更新を確認し、適用されたバージョンを確認します。 |
 | `AddressablesDesk` | Addressables Provider プロファイル | 任意の Addressables 構成で同じ Sample Asset を読み込みます。 |
 | `BundleDesk` | AssetBundle Provider プロファイル | ローカル Bundle、Manifest、専用 Provider 構成でコンテンツを読み込みます。 |
-| `NetworkDesk` | Network — ローカル Request を送信 | 独立 Network サンプルを開き、任意のローカル Relay 設定を確認します。 |
-| `ProtocolLab` | ハンドシェイクと再接続 | Node.js で LocalServices/relay.js を起動して接続し、停止・再起動で接続状態を確認します。 |
+| `NetworkDesk` | Network — ローカル Request を送信 | CaseStatus を送信して返信を確認します。 |
+| `ProtocolLab` | ハンドシェイクと再接続 | 接続してハンドシェイクを確認します。リセットで切断して再接続できます。 |
 
 ## Tritone の機能範囲
 
@@ -70,12 +70,14 @@ Editor 専用コマンドは対応する Sample と `Tritone/After Hours/…` �
 
 After Hours のシーンで Play を押すと、不足している Addressables と AssetBundle コンテンツが自動生成されます。Unity の PATH に Node.js がある場合、ネットワークとコンテンツ更新のローカルサービスも起動します。次のメニューは手動で再構築する場合に使います。
 
-Addressables、AssetBundle、Content Update、Network は別々の Bootstrap を使います。試したい Profile だけを実行してください。ローカルの機能デモには統合されません。
+Unity は現在のターゲットの Addressables 設定と `ContentBuilds/AfterHours/Current` のファイルを確認し、変更がなければ再利用します。プロジェクトの Addressables プロファイルを使用し、既存のバンドル割り当てを変えずにサンプルの AssetBundle を作成します。
 
-- **Content Update：** **Tritone → After Hours → Prepare Provider Labs**、続けて **Build Local Bundle and Update Manifest** を実行します。`node "<Import した Sample フォルダー>/LocalServices/content-host.js"` で同梱の Loopback Content Host を起動します。
-- **Addressables：** Host Project に Unity Addressables を導入または有効化し、**Prepare Provider Labs** と **Build Addressables Lab Content** を実行します。
-- **AssetBundle：** **Prepare Provider Labs** の後に **Build Local Bundle and Update Manifest** を実行します。
-- **Network：** Terminal で `node "<Import した Sample フォルダー>/LocalServices/relay.js"` を起動して **Network Desk** を開きます。Relay は `127.0.0.1` のみで待ち受けます。
+サービスが使えない場合は Unity から Node.js が見えることを確認し、エディターを再起動します。手動で調べる場合に限り、再生を停止してプロジェクトのルートで次のコマンドを個別に実行します。
+
+```sh
+node Assets/AfterHours/LocalServices/relay.js
+node Assets/AfterHours/LocalServices/content-host.js
+```
 
 任意の依存関係を使えなくても、Hub とオフラインデモは利用できます。
 

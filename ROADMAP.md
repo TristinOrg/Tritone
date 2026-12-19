@@ -10,19 +10,31 @@ current direction without relying on chat history.
 
 ## Current focus
 
-Prepare the Feature Playground for import into an existing Unity project.
+Run an interactive Editor smoke test from Sample Hub through the provider,
+network and content update demos, including automatic Node.js startup and shutdown.
 Keep package metadata at the published version until release approval.
 
 ## v0.3.0 - Feature Playground integration
 
-- [ ] Preserve host scene order and enabled flags. Register the Hub first among
+- [x] Preserve host scene order and enabled flags. Register the Hub first among
   samples and keep repeated registration stable.
-- [ ] Isolate sample bundle output from host content. Verify the builder, local
+- [x] Isolate sample bundle output from host content. Verify the builder, local
   HTTP service and Bundle Desk use the same sample directory.
-- [ ] Recover missing or truncated provider outputs on Play. Check settings for
+- [x] Recover missing or truncated provider outputs on Play. Check settings for
   the active target and reuse intact builds without rewriting them.
-- [ ] Validate a fresh sample import, run EditMode and PlayMode tests and
+- [x] Validate a fresh sample import, run EditMode and PlayMode tests and
   document the behavior in English, Chinese and Japanese.
+
+### Development verification on 2026-12-19
+
+- Unity 2022.3.62f3 on Windows, fresh test project with the sample copied to
+  `Assets/AfterHours`. All 170 EditMode and 2 PlayMode tests passed.
+- Package validation passed for 495 Unity assets.
+- Verified that a different target's settings do not suppress regeneration.
+  Truncating the demo bundle triggered a rebuild with the original SHA-256.
+  Repeating preparation reused the intact build.
+- The loopback service delivered the bundle listed in the demo manifest.
+  The host manifest remained unchanged. Batch tests invoked preparation directly.
 
 ## v0.2.0 release verification
 

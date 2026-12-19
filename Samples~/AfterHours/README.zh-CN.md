@@ -21,7 +21,7 @@
 3. 执行 **Tritone → After Hours → Open Sample Hub**，然后点击 **Play**。命令会将示例准备到 `Assets/AfterHours`，并注册到 Build Settings。
 4. 选择功能，按照场景内的说明操作。点击**返回示例目录**可试下一个功能。
 
-也可以直接打开 `Assets/AfterHours/Scenes` 下的单个场景。每个场景都会告诉你该做什么、操作后发生了什么。资源交付和网络场景另有本机配置说明。
+也可以直接打开 `Assets/AfterHours/Scenes` 下的单个场景。原有项目场景的顺序和启用状态保持不变，追加的示例场景以 Sample Hub 为首。
 
 ## 选择场景
 
@@ -47,11 +47,11 @@
 | `PoolLab` | 对象池 | 点击三次，依次租用、归还、再次租用。观察高亮阶段，并检查 Tritone 是否复用了同一个实例。 |
 | `DataWorkshop` | Tables — 加载一张类型化数据表 | 加载生成的 ClueRow 数据表，查看行数和首条记录。 |
 | `ResourcesLab` | Resources 加载 | 通过 Tritone 作用域加载线索文本、查看字符数，随后释放引用。 |
-| `ContentWorkshop` | 内容更新与事务 | 体验离线内容更新的暂存、提交与回滚流程。 |
+| `ContentWorkshop` | 内容更新与事务 | 检查内容更新并查看生效版本。 |
 | `AddressablesDesk` | Addressables 提供器配置 | 通过可选的 Addressables 配置加载同一 Sample 资源。 |
 | `BundleDesk` | AssetBundle 提供器配置 | 使用本地 Bundle、清单与对应 Provider 配置加载内容。 |
-| `NetworkDesk` | Network — 发送本地示例请求 | 打开独立网络示例；场景会显示可选的本地 Relay 设置。 |
-| `ProtocolLab` | 握手与重连 | 用 Node.js 启动 LocalServices/relay.js 并连接，停止和重启 relay 观察状态变化。 |
+| `NetworkDesk` | Network — 发送本地示例请求 | 发送 CaseStatus 请求并查看回复。 |
+| `ProtocolLab` | 握手与重连 | 连接并观察协议握手。重置可断开连接，再次点击即可重新连接。 |
 
 ## Tritone 能力覆盖
 
@@ -70,12 +70,14 @@
 
 在 After Hours 场景点击 Play，Unity 会自动准备缺失的 Addressables 和 AssetBundle 内容。若 Unity 的 PATH 中有 Node.js，网络和内容更新示例也会自动启动本机服务。下方菜单可用于手动重建。
 
-Addressables、AssetBundle、内容更新和 Network 使用独立 Bootstrap。每次只运行你想了解的配置，它们不会与本地功能演示混在一起。
+Unity 会检查当前平台的 Addressables 设置和 `ContentBuilds/AfterHours/Current` 下的示例文件，文件未变化时会复用。示例使用项目当前的 Addressables 配置构建内容，单独构建示例 AssetBundle，保留宿主项目的资源包分配。
 
-- **内容更新：** 依次运行 **Tritone → After Hours → Prepare Provider Labs** 和 **Build Local Bundle and Update Manifest**。通过 `node "<导入后的 sample 目录>/LocalServices/content-host.js"` 启动随包提供的本地内容服务。
-- **Addressables：** 宿主项目需安装或启用 Unity Addressables，然后运行 **Prepare Provider Labs** 和 **Build Addressables Lab Content**。
-- **AssetBundle：** 运行 **Prepare Provider Labs**，再运行 **Build Local Bundle and Update Manifest**。
-- **Network：** 在终端通过 `node "<导入后的 sample 目录>/LocalServices/relay.js"` 启动 Relay，然后打开 **Network Desk**。Relay 只监听 `127.0.0.1`。
+如果本机服务不可用，请确认 Unity 能找到 Node.js 并重启编辑器。仅在手动排查时，停止播放后在项目根目录分别执行以下命令。
+
+```sh
+node Assets/AfterHours/LocalServices/relay.js
+node Assets/AfterHours/LocalServices/content-host.js
+```
 
 如果暂时没有可选依赖，Hub 和离线示例仍可正常使用。
 

@@ -4,6 +4,17 @@ All notable changes to Tritone are documented in this file. The format follows K
 
 ## [Unreleased]
 
+### Added
+
+- Feature Playground with 25 interactive feature scenes, a multilingual Hub and automatic Editor preparation.
+- Editor content builds for a single bundle from explicit asset mappings.
+
+### Fixed
+
+- Sample registration preserves host scene order and enabled flags.
+- Demo bundles use an isolated output folder and recover from missing target settings or truncated files.
+- English, Chinese and Japanese demo instructions now match automatic setup.
+
 ## [0.2.0] - 2026-10-29
 
 ### Added

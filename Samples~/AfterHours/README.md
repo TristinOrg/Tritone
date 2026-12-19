@@ -21,7 +21,7 @@ The visual language uses ink-dark navy, warm paper, transit-map geometry, and re
 3. Choose **Tritone → After Hours → Open Sample Hub**, then press **Play**. The command prepares the sample under `Assets/AfterHours` and registers its scenes in Build Settings.
 4. Pick a feature, follow its on-screen guide, and use **Back to Sample Hub** to try another.
 
-To open one demo directly, use its scene from `Assets/AfterHours/Scenes`. Each scene shows what to try and what changed. The provider and network demos list their local setup in the scene.
+Open any scene under `Assets/AfterHours/Scenes` to try it directly. Existing Build Settings entries keep their order and enabled state. Sample Hub comes first among the appended demos.
 
 ## Choose a scene
 
@@ -47,11 +47,11 @@ To open one demo directly, use its scene from `Assets/AfterHours/Scenes`. Each s
 | `PoolLab` | Object pooling | Click three times to rent, return, and rent again. Watch the active stage and check whether Tritone reused the same instance. |
 | `DataWorkshop` | Tables — load one typed data table | Load the generated ClueRow table and inspect its row count and first entry. |
 | `ResourcesLab` | Resources loading | Load the clue text through a Tritone scope and read its character count. The scope releases its reference. |
-| `ContentWorkshop` | Content updates & transactions | Inspect the offline content update, staging, commit, and rollback workflow. |
+| `ContentWorkshop` | Content updates & transactions | Check for updates and inspect the active version. |
 | `AddressablesDesk` | Addressables provider profile | Load the same sample asset through the optional Addressables-backed profile. |
 | `BundleDesk` | AssetBundle provider profile | Load content from a local bundle with its manifest and provider setup. |
-| `NetworkDesk` | Network — send a local sample request | Open the isolated network sample. It lists the optional local relay setup. |
-| `ProtocolLab` | Handshake and reconnect | Start LocalServices/relay.js with Node.js, then connect. Stop and restart it to see reconnection states. |
+| `NetworkDesk` | Network — send a local sample request | Send a CaseStatus request and inspect the reply. |
+| `ProtocolLab` | Handshake and reconnect | Connect and watch the handshake. Reset to disconnect and try again. |
 
 ## Feature coverage
 
@@ -70,12 +70,14 @@ Editor-only commands are listed in the relevant sample and use the `Tritone/Afte
 
 When you press Play in an After Hours scene, Unity prepares missing Addressables and AssetBundle content automatically. The network and content-update demos also start their loopback services if Node.js is on Unity's PATH. The menus below are available for manual rebuilds.
 
-The Addressables, AssetBundle, content-update and Network samples are separate bootstraps. Run only the profile you want to inspect; they do not get combined with the local feature demos.
+Unity checks the active target’s Addressables settings and the demo output in `ContentBuilds/AfterHours/Current`. It reuses unchanged files. The sample uses the project’s Addressables profile and builds its own AssetBundle without changing host bundle assignments.
 
-- **Content update:** run **Tritone → After Hours → Prepare Provider Labs**, then **Build Local Bundle and Update Manifest**. Start the included loopback content host with `node "<imported sample folder>/LocalServices/content-host.js"`.
-- **Addressables:** install/enable Unity Addressables for the host project, then run **Prepare Provider Labs** and **Build Addressables Lab Content**.
-- **AssetBundle:** run **Prepare Provider Labs**, then **Build Local Bundle and Update Manifest**.
-- **Network:** start `node "<imported sample folder>/LocalServices/relay.js"` from a terminal, then use **Network Desk**. The relay binds to `127.0.0.1` only.
+If a local service is unavailable, check that Unity can find Node.js and restart the Editor. For manual troubleshooting only, run these commands from the project root with Play Mode stopped.
+
+```sh
+node Assets/AfterHours/LocalServices/relay.js
+node Assets/AfterHours/LocalServices/content-host.js
+```
 
 If an optional dependency is unavailable, the Hub and offline demos still work.
 
