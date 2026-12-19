@@ -104,7 +104,7 @@ namespace Tritone.Unity.Audio
         }
 
         /// <inheritdoc />
-        public void PlayMusic(string path)
+        public new void PlayMusic(string path)
         {
             mMusicRequestId++;
             var clip = LoadAsset<AudioClip>(path);
@@ -112,7 +112,7 @@ namespace Tritone.Unity.Audio
         }
 
         /// <inheritdoc />
-        public async Task PlayMusicAsync(string path)
+        public new async Task PlayMusicAsync(string path)
         {
             var requestId = ++mMusicRequestId;
             var clip = await LoadAssetAsync<AudioClip>(path);
@@ -125,7 +125,7 @@ namespace Tritone.Unity.Audio
         }
 
         /// <inheritdoc />
-        public void StopMusic()
+        public new void StopMusic()
         {
             mMusicRequestId++;
             if (mMusicSource != null)
@@ -140,19 +140,19 @@ namespace Tritone.Unity.Audio
         }
 
         /// <inheritdoc />
-        public AudioHandle PlaySound(string path)
+        public new AudioHandle PlaySound(string path)
         {
             return StartSound(LoadAsset<AudioClip>(path));
         }
 
         /// <inheritdoc />
-        public async Task<AudioHandle> PlaySoundAsync(string path)
+        public new async Task<AudioHandle> PlaySoundAsync(string path)
         {
             return StartSound(await LoadAssetAsync<AudioClip>(path));
         }
 
         /// <inheritdoc />
-        public bool StopSound(AudioHandle handle)
+        public new bool StopSound(AudioHandle handle)
         {
             if (!handle.IsValid || !mSounds.TryGetValue(handle.Id, out var playback))
                 return false;
