@@ -268,16 +268,18 @@ namespace Tritone.Content
         /// <param name="plan">The verified update plan to commit.</param>
         private void Commit(ContentUpdatePlan plan)
         {
+            // A case-only rename may refer to the same physical file on this volume.
+            // Retire the previous spelling before installing the replacement.
+            var obsoleteFiles = plan.ObsoleteFiles;
+            for (int i = 0, cnt = obsoleteFiles.Count; i < cnt; i++)
+                BackupBundle(obsoleteFiles[i]);
+
             var downloads = plan.Downloads;
             for (int i = 0, cnt = downloads.Count; i < cnt; i++)
             {
                 var bundle = downloads[i];
                 InstallBundle(bundle.FileName);
             }
-
-            var obsoleteFiles = plan.ObsoleteFiles;
-            for (int i = 0, cnt = obsoleteFiles.Count; i < cnt; i++)
-                BackupBundle(obsoleteFiles[i]);
 
             InstallManifest();
             WriteAllTextDurable(GetTransactionPath(CommittedMarker), string.Empty);

@@ -354,6 +354,26 @@ namespace Tritone.Tests
             });
         }
 
+        [UnityTest]
+        public IEnumerator UpdateAsync_InstallsCaseOnlyFileRenamesBeforePublishingTheManifest()
+        {
+            return RunAsync(async () =>
+            {
+                var source = new MemoryContentUpdateSource(mSerializer);
+                var settings = new ContentUpdateSettings(mRootPath);
+                var updater = new ContentUpdater(settings, source, mSerializer);
+                var bytes = new byte[] { 1, 2 };
+                source.SetContent(CreateManifest("1", "UI.bundle", bytes), "UI.bundle", bytes);
+                await updater.UpdateAsync();
+                source.SetContent(CreateManifest("2", "ui.bundle", bytes), "ui.bundle", bytes);
+
+                await updater.UpdateAsync();
+
+                CollectionAssert.AreEqual(bytes, File.ReadAllBytes(settings.ResolveBundlePath("ui.bundle")));
+                Assert.AreEqual(1, Directory.GetFiles(mRootPath, "*.bundle").Length);
+            });
+        }
+
         /// <summary>
         /// Advances one asynchronous test without blocking the Unity synchronization context.
         /// </summary>
