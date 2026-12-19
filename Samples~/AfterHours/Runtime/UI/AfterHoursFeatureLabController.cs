@@ -175,17 +175,17 @@ namespace AfterHours.UI
         {
             string[] stages = mLabId switch
             {
-                "pooling-ownership" => new[] { "RENT", "RETURN", "REUSE" },
-                "events" => new[] { "PUBLISH", "EVENT", "RECEIVE" },
-                "input" => new[] { "INPUT", "INTERACT", "SUBSCRIBER" },
+                "pooling-ownership" => new[] { Localized("RENT", "租用", "借りる"), Localized("RETURN", "归还", "返却"), Localized("REUSE", "复用", "再利用") },
+                "events" => new[] { Localized("PUBLISH", "发布", "発行"), Localized("EVENT", "事件", "イベント"), Localized("RECEIVE", "接收", "受信") },
+                "input" => new[] { Localized("INPUT", "输入", "入力"), "INTERACT", Localized("SUBSCRIBER", "订阅者", "購読者") },
                 "flows-transitions" => new[] { "READY", "RUNNING" },
                 "scene-modules-switching" => new[] { "LOBBY", "ROUND" },
-                "module-contexts-scopes" => new[] { "LISTENING", "DISPOSED" },
-                "main-thread-dispatch" => new[] { "QUEUED", "EXECUTED" },
+                "module-contexts-scopes" => new[] { Localized("LISTENING", "监听中", "受信中"), Localized("DISPOSED", "已解绑", "解除済み") },
+                "main-thread-dispatch" => new[] { Localized("QUEUED", "排队", "待機中"), Localized("EXECUTED", "已执行", "実行済み") },
                 "settings" => new[] { "0", "1", "2", "3" },
                 "application-composition" => new[] { "UNITY", "TRITONE", "MODULE" },
-                "NetworkDesk" => new[] { "SEND", "ACK" },
-                "protocol-handshake-reconnect" => new[] { "OFFLINE", "CONNECTING", "ONLINE" },
+                "NetworkDesk" => new[] { Localized("SEND", "发送", "送信"), "ACK" },
+                "protocol-handshake-reconnect" => new[] { Localized("OFFLINE", "离线", "オフライン"), Localized("CONNECTING", "连接中", "接続中"), Localized("ONLINE", "在线", "オンライン") },
                 _ => null
             };
             bool tiles = mLabId is "EcsLab" or "models-state" or "saves" or "diagnostics-logging" or "DataWorkshop";

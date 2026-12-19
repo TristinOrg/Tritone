@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using AfterHours.Models;
+using Catalog = AfterHours.Models.AfterHoursFeatureCatalog;
 using AfterHours.UI;
 using Tritone.Audio;
 using Tritone.Diagnostics;
@@ -123,7 +123,7 @@ namespace AfterHours.Bootstrap
             }
             catch (Exception exception)
             {
-                ShowResult($"Could not run the demonstration.\n{exception.Message}");
+                ShowResult(Format("Run failed. {0}", "运行失败。{0}", "実行できませんでした。{0}", exception.Message));
             }
             finally
             {
@@ -143,7 +143,7 @@ namespace AfterHours.Bootstrap
             }
             catch (Exception exception)
             {
-                ShowResult($"Could not reset the demonstration.\n{exception.Message}");
+                ShowResult(Format("Reset failed. {0}", "重置失败。{0}", "リセットできませんでした。{0}", exception.Message));
             }
             finally
             {
@@ -153,7 +153,7 @@ namespace AfterHours.Bootstrap
 
         private static string Format(string english, string chinese, string japanese, object value)
         {
-            return string.Format(AfterHoursFeatureCatalog.Localize(english, chinese, japanese), value);
+            return string.Format(Catalog.Localize(english, chinese, japanese), value);
         }
 
         private void ShowResult(string result) => mController?.SetResult(result);
@@ -208,9 +208,11 @@ namespace AfterHours.Bootstrap
             protected override void OnStart()
             {
                 if (mFeature == "events")
-                    BindEvent(mSignal, value => ReportArrival($"Listener received signal #{value}."));
+                    BindEvent(mSignal, value => ReportArrival(Format("Listener received signal #{0}.",
+                        "监听器收到信号 #{0}。", "シグナル #{0} を受信しました。", value)));
                 if (mFeature == "input")
-                    BindInput("Interact", () => ReportArrival($"Interact received #{++mCount}. Tritone dispatched the named input action."));
+                    BindInput("Interact", () => ReportArrival(Format("Interact received #{0}.",
+                        "收到 Interact 输入 #{0}。", "Interact 入力 #{0} を受信しました。", ++mCount)));
                 if (mFeature == "module-contexts-scopes")
                     AttachListener();
             }
@@ -240,7 +242,7 @@ namespace AfterHours.Bootstrap
                     mListenerScope.Dispose();
                     mListenerScope = null;
                     mStage(1);
-                    mVisualValue(AfterHoursFeatureCatalog.Localize("0 listeners", "0 个监听器", "リスナー 0 件"));
+                    mVisualValue(Catalog.Localize("0 listeners", "0 个监听器", "リスナー 0 件"));
                 }
 
                 mSignal.Publish(++mCount);
@@ -257,7 +259,7 @@ namespace AfterHours.Bootstrap
                         var application = Context.Services.GetRequired<GameApplication>();
                         mStage(2);
                         mVisualValue(application.State.ToString());
-                        mReport($"Unity bootstrap → GameApplication → {GetType().Name}\nApplication state: {application.State} · Module action #{++mCount}");
+                        mReport($"{application.State}  ·  " + Format("Module action #{0}", "模块操作 #{0}", "モジュール操作 #{0}", ++mCount));
                         break;
                     case "module-contexts-scopes":
                         PublishScopedSignal();
@@ -270,29 +272,34 @@ namespace AfterHours.Bootstrap
                             await SwitchFlowAsync<ReadyFlow>();
                         mStage(mAlternate ? 1 : 0);
                         mVisualValue(mAlternate ? "Running" : "Ready");
-                        mReport(mAlternate ? "Active flow: Running. Click again to enter Ready." : "Active flow: Ready. Running has exited.");
+                        mReport(mAlternate
+                            ? Catalog.Localize("Active flow: Running.", "当前流程为 Running。", "Running に切り替えました。")
+                            : Catalog.Localize("Running exited. Ready is active.", "Running 已退出，当前流程为 Ready。", "Running を終了し、Ready に戻りました。"));
                         break;
                     case "models-state":
                         var model = GetModel<CounterModel>();
                         mVisualCount(++model.Count);
-                        mReport($"Shared model count: {model.Count}. The module reads and updates the same application-owned instance.");
+                        mReport(Format("Shared model count: {0}.", "共享模型计数为 {0}。", "共有モデルのカウントは {0} です。", model.Count));
                         break;
                     case "diagnostics-logging":
                         var diagnostics = Context.Services.GetRequired<IRuntimeDiagnosticsService>();
                         Logger.Info($"Sample diagnostic event #{++mCount}");
                         mVisualCount(diagnostics.Logs.Count);
-                        mReport($"Recorded event #{mCount} · Buffered logs: {diagnostics.Logs.Count}\nSampled frame: {diagnostics.Snapshot.FrameIndex}");
+                        mReport(string.Format(Catalog.Localize("Event #{0} · {1} buffered logs · Frame {2}",
+                            "事件 #{0} · 缓存日志 {1} 条 · 采样帧 {2}", "イベント #{0} · 保存ログ {1} 件 · フレーム {2}"),
+                            mCount, diagnostics.Logs.Count, diagnostics.Snapshot.FrameIndex));
                         break;
                     case "main-thread-dispatch":
                         if (IsMainThreadDispatchPending(mDispatch))
                             break;
-                        mReport("Callback queued. Waiting for Tritone's next update.");
+                        mReport(Catalog.Localize("Queued for the next frame.", "已排队，将在下一帧执行。", "次のフレームで実行します。"));
                         mStage(0);
                         mDispatch = PostToMainThread(() =>
                         {
                             mStage(1);
-                            mVisualValue($"Thread {Environment.CurrentManagedThreadId}");
-                            mReport($"Callback #{++mCount} ran on Unity thread {Environment.CurrentManagedThreadId}.");
+                            mVisualValue(Format("Thread {0}", "线程 {0}", "スレッド {0}", Environment.CurrentManagedThreadId));
+                            mReport(Format("Callback #{0} ran on the Unity thread.", "回调 #{0} 在 Unity 主线程执行。",
+                                           "Unity のメインスレッドでコールバック #{0} を実行しました。", ++mCount));
                         });
                         break;
                     case "events":
@@ -314,7 +321,9 @@ namespace AfterHours.Bootstrap
                             SwitchModule<LobbyModule>();
                         mStage(mAlternate ? 1 : 0);
                         mVisualValue(mAlternate ? "Round" : "Lobby");
-                        mReport(mAlternate ? "Lobby stopped → Round started." : "Round stopped → Lobby started.");
+                        mReport(mAlternate
+                            ? Catalog.Localize("Lobby stopped → Round started.", "Lobby 已停止，Round 已启动。", "Lobby を終了し、Round を開始しました。")
+                            : Catalog.Localize("Round stopped → Lobby started.", "Round 已停止，Lobby 已启动。", "Round を終了し、Lobby を開始しました。"));
                         break;
                     case "input":
                         mInput.PressInteract();
@@ -323,8 +332,8 @@ namespace AfterHours.Bootstrap
                         if (mCount > 0)
                             StopSound(mSound);
                         mSound = PlaySound("Audio/TritoneSampleChime");
-                        mVisualValue("♪  CHIME");
-                        mReport($"Playing chime #{++mCount} through Tritone's sound channel.");
+                        mVisualValue(Catalog.Localize("CHIME", "提示音", "チャイム"));
+                        mReport(Format("Playing chime #{0}.", "正在播放提示音 #{0}。", "チャイム #{0} を再生しています。", ++mCount));
                         break;
                     case "saves":
                         TryLoadSave<CounterSave>(SaveSlot, out var save);
@@ -333,15 +342,16 @@ namespace AfterHours.Bootstrap
                         Save(SaveSlot, save);
                         int savedCount = LoadSave<CounterSave>(SaveSlot).Count;
                         mVisualCount(savedCount);
-                        mReport($"Saved and reloaded counter: {savedCount}. Re-enter this scene to continue counting.");
+                        mReport(Format("Saved and reloaded counter: {0}.", "保存后读回的计数为 {0}。",
+                                       "保存後に読み込んだ値は {0} です。", savedCount));
                         break;
                     case "settings":
                         int level = Settings.GetInt(SettingKey);
                         Settings.SetInt(SettingKey, (level + 1) % 4);
                         int current = Settings.GetInt(SettingKey);
                         mStage(current);
-                        mVisualValue($"Level {current}");
-                        mReport($"Stored sample setting: {level} → {current}. Values cycle from 0 to 3.");
+                        mVisualValue(Format("Level {0}", "等级 {0}", "レベル {0}", current));
+                        mReport(Catalog.Localize("Stored value", "已保存的数值", "保存値") + $"  {level} → {current}");
                         break;
                     case "localization":
                         mAlternate = !mAlternate;
@@ -358,9 +368,10 @@ namespace AfterHours.Bootstrap
                         if (asset == null)
                             throw new InvalidOperationException("The clue text asset could not be loaded.");
                         var size = asset.text.Length;
-                        mVisualValue($"{asset.name}\n{size} characters");
+                        mVisualValue($"{asset.name}\n{size}" + Catalog.Localize(" characters", " 个字符", " 文字"));
                         ReleaseAsset(asset);
-                        mReport($"Resources loaded {size} characters from Tables/clues. The scope released its reference.");
+                        mReport(Catalog.Localize("Resources loaded Tables/clues and released its reference.",
+                            "已从 Resources 加载 Tables/clues 并释放引用。", "Resources から Tables/clues を読み込み、参照を解放しました。"));
                         break;
                     default:
                         throw new InvalidOperationException($"Unknown feature: {mFeature}");
@@ -374,8 +385,9 @@ namespace AfterHours.Bootstrap
                     mReturned = mRented;
                     Return(ref mRented);
                     mStage(1);
-                    mVisualValue("IN POOL");
-                    mReport("Returned to the pool. Click again to rent and compare the instance.");
+                    mVisualValue(Catalog.Localize("IN POOL", "池中", "プール内"));
+                    mReport(Catalog.Localize("Returned. Click again to compare instances.",
+                        "已归还。再次点击可比较实例。", "返却しました。再度押すとインスタンスを比較できます。"));
                     return;
                 }
 
@@ -383,15 +395,15 @@ namespace AfterHours.Bootstrap
                 if (mReturned == null)
                 {
                     mStage(0);
-                    mVisualValue("RENTED");
-                    mReport("Object rented. Click again to return it.");
+                    mVisualValue(Catalog.Localize("RENTED", "已租用", "使用中"));
+                    mReport(Catalog.Localize("Object rented. Click again to return it.", "已租用，再次点击可归还。", "借りました。もう一度押すと返却します。"));
                     return;
                 }
 
                 mStage(2);
                 bool reused = ReferenceEquals(mReturned, mRented);
-                mVisualValue(reused ? "REUSED" : "NEW INSTANCE");
-                mReport($"Rented again. Same object instance: {reused}.");
+                mVisualValue(reused ? Catalog.Localize("REUSED", "已复用", "再利用") : Catalog.Localize("NEW INSTANCE", "新实例", "新規"));
+                mReport(Format("Same object instance: {0}.", "是否为同一实例？{0}", "同じインスタンスかどうかを確認しました。{0}", reused));
             }
 
             internal async Task ResetAsync()
