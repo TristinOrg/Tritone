@@ -20,6 +20,7 @@ namespace Tritone.Tweening
         internal float To;
         internal Action<float> Setter;
         internal ETweenEase Ease;
+        internal int OwnerIndex;
         internal Action Completed;
         internal TweenSequence Sequence;
         internal int StepIndex;

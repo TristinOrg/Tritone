@@ -12,6 +12,23 @@ namespace Tritone.Kernel.Tests
     public sealed class TweenTests
     {
         [Test]
+        public void Sequence_SetterCanCancelAnotherOwnedTweenWhileAdvancing()
+        {
+            using var application = CreateApplication(out var tweens);
+            var first = tweens.Delay(10, null);
+            var other = tweens.Delay(10, null);
+            var sequence = tweens.Play(new TweenSequence(
+                TweenStep.Tween(0, 1, 1, _ => tweens.Cancel(first))));
+
+            Update(application, 1, 1);
+            Assert.IsFalse(tweens.IsActive(first));
+            Assert.IsFalse(tweens.IsActive(sequence));
+            Assert.IsTrue(tweens.IsActive(other));
+            tweens.CancelAll();
+            Assert.IsFalse(tweens.IsActive(other));
+        }
+
+        [Test]
         public void CancelAll_HandlesCompletedCancelledAndReusedSlots()
         {
             using var application = CreateApplication(out var tweens);

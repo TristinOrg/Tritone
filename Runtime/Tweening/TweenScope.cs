@@ -9,8 +9,8 @@ namespace Tritone.Tweening
     /// </summary>
     internal sealed class TweenScope : ITweenScope
     {
-        // Stores active handles for complete owner cleanup.
-        private readonly HashSet<TweenHandle> mHandles = new();
+        // The scheduler maintains this dense list and a reverse index on each active entry.
+        internal readonly List<int> Slots = new(8);
 
         // Stores the shared scheduler module.
         private TweenModule mModule;
@@ -33,16 +33,7 @@ namespace Tritone.Tweening
                                 Action completed        = null)
         {
             ThrowIfDisposed();
-            var handle = mModule.Play(this,
-                                      from,
-                                      to,
-                                      duration,
-                                      setter,
-                                      ease,
-                                      timeMode,
-                                      completed);
-            mHandles.Add(handle);
-            return handle;
+            return mModule.Play(this, from, to, duration, setter, ease, timeMode, completed);
         }
 
         /// <inheritdoc />
@@ -52,9 +43,7 @@ namespace Tritone.Tweening
                                 Action completed         = null)
         {
             ThrowIfDisposed();
-            var handle = mModule.Play(this, sequence, loops, timeMode, completed);
-            mHandles.Add(handle);
-            return handle;
+            return mModule.Play(this, sequence, loops, timeMode, completed);
         }
 
         /// <inheritdoc />
@@ -80,13 +69,8 @@ namespace Tritone.Tweening
             mModule != null && mModule.SetPaused(this, handle, false);
 
         /// <inheritdoc />
-        public bool Cancel(TweenHandle handle)
-        {
-            if (mModule == null || !mModule.Cancel(this, handle))
-                return false;
-            mHandles.Remove(handle);
-            return true;
-        }
+        public bool Cancel(TweenHandle handle) =>
+            mModule != null && mModule.Cancel(this, handle);
 
         /// <inheritdoc />
         public bool IsActive(TweenHandle handle) =>
@@ -99,11 +83,7 @@ namespace Tritone.Tweening
         /// <inheritdoc />
         public void CancelAll()
         {
-            if (mModule == null)
-                return;
-            foreach (var handle in mHandles)
-                mModule.Cancel(this, handle);
-            mHandles.Clear();
+            mModule?.CancelAll(this);
         }
 
         /// <inheritdoc />
@@ -113,14 +93,6 @@ namespace Tritone.Tweening
                 return;
             CancelAll();
             mModule = null;
-        }
-
-        /// <summary>
-        /// Removes a naturally completed handle from owner tracking.
-        /// </summary>
-        internal void OnCompleted(TweenHandle handle)
-        {
-            mHandles.Remove(handle);
         }
 
         /// <summary>

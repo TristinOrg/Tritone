@@ -159,8 +159,14 @@ namespace Tritone.Tweening
         {
             if (!TryGet(owner, handle, out var index))
                 return false;
-            Release(index, false);
+            Release(index);
             return true;
+        }
+
+        internal void CancelAll(TweenScope owner)
+        {
+            while (owner.Slots.Count > 0)
+                Release(owner.Slots[owner.Slots.Count - 1]);
         }
 
         /// <summary>
@@ -231,7 +237,11 @@ namespace Tritone.Tweening
         {
             mStopped = true;
             for (var i = 0; i < mHighWaterMark; i++)
+            {
+                if (mEntries[i].Active)
+                    mEntries[i].Owner.Slots.Clear();
                 mEntries[i] = default;
+            }
             mIndices.Clear();
             mFreeCount     = 0;
             mHighWaterMark = 0;
@@ -261,7 +271,7 @@ namespace Tritone.Tweening
             {
                 Logger.Error($"Tween setter failed. Id: {id}.", exception);
                 if (IsSame(index, id))
-                    Release(index, true);
+                    Release(index);
                 return;
             }
 
@@ -329,12 +339,13 @@ namespace Tritone.Tweening
                     {
                         Logger.Error($"Tween sequence setter failed. Id: {id}.", exception);
                         if (IsSame(index, id))
-                            Release(index, true);
+                            Release(index);
                         return;
                     }
                     if (!IsSame(index, id))
                         return;
-                    entry.Paused = mEntries[index].Paused;
+                    // A setter can cancel another tween, moving this entry within its owner.
+                    entry = mEntries[index];
                 }
 
                 if (!complete)
@@ -367,7 +378,7 @@ namespace Tritone.Tweening
             {
                 Logger.Error($"Tween {category} failed. Id: {id}.", exception);
                 if (IsSame(index, id))
-                    Release(index, true);
+                    Release(index);
                 return false;
             }
         }
@@ -379,7 +390,7 @@ namespace Tritone.Tweening
         {
             var id        = mEntries[index].Id;
             var completed = mEntries[index].Completed;
-            Release(index, true);
+            Release(index);
             if (completed == null)
                 return;
             try
@@ -405,6 +416,8 @@ namespace Tritone.Tweening
                 : AllocateSlot();
             var id = NextId();
             var entry = source;
+            entry.OwnerIndex    = entry.Owner.Slots.Count;
+            entry.Owner.Slots.Add(index);
             entry.Id            = id;
             entry.CreatedUpdate = mUpdateVersion;
             mEntries[index]     = entry;
@@ -413,17 +426,23 @@ namespace Tritone.Tweening
         }
 
         /// <summary>
-        /// Releases one active slot and optionally updates its owner tracking.
+        /// Removes an owner slot in constant time and recycles its scheduler entry.
         /// </summary>
-        private void Release(int index, bool completed)
+        private void Release(int index)
         {
-            var entry  = mEntries[index];
-            var handle = new TweenHandle(entry.Id);
+            var entry = mEntries[index];
+            var slots = entry.Owner.Slots;
+            var last  = slots.Count - 1;
+            if (entry.OwnerIndex != last)
+            {
+                var moved = slots[last];
+                slots[entry.OwnerIndex] = moved;
+                mEntries[moved].OwnerIndex = entry.OwnerIndex;
+            }
+            slots.RemoveAt(last);
             mIndices.Remove(entry.Id);
             mEntries[index] = default;
             mFreeIndices[mFreeCount++] = index;
-            if (completed)
-                entry.Owner.OnCompleted(handle);
         }
 
         /// <summary>
