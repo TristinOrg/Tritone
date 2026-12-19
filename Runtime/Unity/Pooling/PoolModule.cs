@@ -16,22 +16,22 @@ namespace Tritone.Unity.Pooling
         private readonly Dictionary<Type, IObjectPool> mObjectPools = new();
 
         // Maps active plain objects to their source pools.
-        private readonly Dictionary<object, IObjectPool> mActiveObjectPools = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<object, IObjectPool> mActiveObjectPools = new(ReferenceComparer.Instance);
 
         // Maps active plain objects to their ownership scopes.
-        private readonly Dictionary<object, PoolScope> mActiveObjectOwners = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<object, PoolScope> mActiveObjectOwners = new(ReferenceComparer.Instance);
 
         // Maps prefab instance IDs to their lazy pools.
         private readonly Dictionary<int, PrefabPool> mPrefabPools = new();
 
         // Maps active Unity values to their instance records.
-        private readonly Dictionary<object, PooledPrefabInstance> mActivePrefabInstances = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<object, PooledPrefabInstance> mActivePrefabInstances = new(ReferenceComparer.Instance);
 
         // Maps active Unity values to their source pools.
-        private readonly Dictionary<object, PrefabPool> mActivePrefabPools = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<object, PrefabPool> mActivePrefabPools = new(ReferenceComparer.Instance);
 
         // Maps active Unity values to their ownership scopes.
-        private readonly Dictionary<object, PoolScope> mActivePrefabOwners = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<object, PoolScope> mActivePrefabOwners = new(ReferenceComparer.Instance);
 
         // Stores initial storage reserved by every lazy pool.
         private readonly int mDefaultCapacity;

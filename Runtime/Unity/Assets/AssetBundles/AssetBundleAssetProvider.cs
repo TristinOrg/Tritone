@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Tritone.Assets;
 using Object = UnityEngine.Object;
@@ -299,31 +298,4 @@ namespace Tritone.Unity.Assets.AssetBundles
         }
     }
 
-    /// <summary>
-    /// Compares provider asset identities without invoking overloaded Unity equality.
-    /// </summary>
-    internal sealed class ReferenceComparer : IEqualityComparer<object>
-    {
-        /// <summary>
-        /// Stores the shared stateless comparer instance.
-        /// </summary>
-        internal static readonly ReferenceComparer Instance = new();
-
-        /// <summary>
-        /// Prevents external comparer construction.
-        /// </summary>
-        private ReferenceComparer() { }
-
-        /// <inheritdoc />
-        public new bool Equals(object x, object y)
-        {
-            return ReferenceEquals(x, y);
-        }
-
-        /// <inheritdoc />
-        public int GetHashCode(object obj)
-        {
-            return RuntimeHelpers.GetHashCode(obj);
-        }
-    }
 }

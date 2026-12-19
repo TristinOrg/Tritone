@@ -1,15 +1,15 @@
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
-namespace Tritone.Unity.Pooling
+namespace Tritone.Unity
 {
     /// <summary>
     /// Compares managed objects by identity instead of overridable value equality.
     /// </summary>
-    internal sealed class ReferenceEqualityComparer : IEqualityComparer<object>
+    internal sealed class ReferenceComparer : IEqualityComparer<object>
     {
         // Stores the shared stateless comparer.
-        internal static readonly ReferenceEqualityComparer Instance = new();
+        internal static readonly ReferenceComparer Instance = new();
 
         /// <summary>
         /// Determines whether two references point to the same object.

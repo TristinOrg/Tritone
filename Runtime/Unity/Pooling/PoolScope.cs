@@ -13,7 +13,7 @@ namespace Tritone.Unity.Pooling
         private readonly List<object> mInstances = new();
 
         // Maps borrowed object identities to their list indices.
-        private readonly Dictionary<object, int> mIndices = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<object, int> mIndices = new(ReferenceComparer.Instance);
 
         // Stores the shared pool module.
         private PoolModule mPoolModule;
