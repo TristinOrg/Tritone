@@ -109,7 +109,12 @@ namespace Tritone.Unity.Pooling
                 return;
             }
 
-            instance.GameObject.transform.SetParent(mStorageRoot, false);
+            // Unity forbids changing siblings while a parent is disabling its hierarchy.
+            // An inactive child can stay there until Spawn reparents it or the owner is destroyed.
+            var transform = instance.GameObject.transform;
+            var parent    = transform.parent;
+            if (!parent || parent.gameObject.activeInHierarchy)
+                transform.SetParent(mStorageRoot, false);
             mAvailable.Push(instance);
         }
 

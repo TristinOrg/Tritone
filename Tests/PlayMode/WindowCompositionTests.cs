@@ -40,6 +40,13 @@ namespace Tritone.PlayMode.Tests
                 var opened = (CompositionWindow)ui.OpenWindow(typeof(CompositionWindow));
                 Assert.IsTrue(opened.Item && opened.Item.gameObject.activeInHierarchy);
                 Assert.IsTrue(window.activeSelf);
+
+                var first = opened.Item;
+                Assert.IsTrue(ui.CloseWindow(typeof(CompositionWindow)));
+                Assert.IsFalse(first.gameObject.activeSelf);
+                ui.OpenWindow(typeof(CompositionWindow));
+                Assert.AreSame(first, opened.Item);
+                Assert.IsTrue(opened.Item.gameObject.activeInHierarchy);
             }
             finally
             {
