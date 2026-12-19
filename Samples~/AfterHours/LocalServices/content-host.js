@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 
-const root = path.resolve(process.env.AFTER_HOURS_CONTENT_ROOT || path.join(process.cwd(), "ContentBuilds", "Current"));
+const root = path.resolve(process.env.AFTER_HOURS_CONTENT_ROOT || path.join(process.cwd(), "ContentBuilds", "AfterHours", "Current"));
 const host = "127.0.0.1";
 const port = Number(process.env.AFTER_HOURS_CONTENT_PORT || 27832);
 let corruptFirstBundle = process.env.AFTER_HOURS_CORRUPT_FIRST_BUNDLE === "1";

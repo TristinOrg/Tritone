@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.IO;
+using AfterHours.Bootstrap;
 using Tritone.Editor.ContentBuild;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
@@ -22,13 +23,6 @@ namespace AfterHours.Editor
         {
             if (!File.Exists(ClueTablePath) || !File.Exists(SystemsPanelPath))
                 throw new FileNotFoundException("Import the After Hours sample before preparing provider labs.", ClueTablePath);
-
-            var importer = AssetImporter.GetAtPath(ClueTablePath);
-            importer.assetBundleName = BundleName;
-            importer.SaveAndReimport();
-            var prefabImporter = AssetImporter.GetAtPath(SystemsPanelPath);
-            prefabImporter.assetBundleName = BundleName;
-            prefabImporter.SaveAndReimport();
 
             var settings = AddressableAssetSettingsDefaultObject.GetSettings(true);
             var group = settings.FindGroup("After Hours Local Content") ??
@@ -66,26 +60,16 @@ namespace AfterHours.Editor
         [MenuItem("Tritone/After Hours/Build Local Bundle and Update Manifest")]
         public static void BuildLocalBundleAndManifest()
         {
-            var importer = AssetImporter.GetAtPath(ClueTablePath);
-            var prefabImporter = AssetImporter.GetAtPath(SystemsPanelPath);
-            if (importer == null || importer.assetBundleName != BundleName ||
-                prefabImporter == null || prefabImporter.assetBundleName != BundleName)
-            {
-                Debug.LogError("Run Prepare Provider Labs before building local content.");
-                return;
-            }
-
-            string output = Path.Combine("ContentBuilds", "Current");
             var options = new ContentBuildOptions(
                 PlayerSettings.bundleVersion,
-                output,
+                AfterHoursAssetBundleBootstrap.ContentRoot,
                 EditorUserBuildSettings.activeBuildTarget,
                 assets: new[]
                 {
                     new ContentBuildAsset("Tables/clues", ClueTablePath),
                     new ContentBuildAsset("UI/SystemsPanel", SystemsPanelPath)
                 });
-            var result = ContentBuildPipeline.Build(options);
+            var result = ContentBuildPipeline.BuildSingleBundle(options, BundleName);
             Debug.Log($"After Hours content built: {result.Manifest.Bundles.Count} bundle(s), " +
                       $"{result.Manifest.Assets.Count} address(es), manifest '{result.ManifestPath}'.");
         }

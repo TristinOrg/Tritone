@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net.NetworkInformation;
+using AfterHours.Bootstrap;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -68,8 +69,8 @@ namespace AfterHours.Editor
                 PlayerSettings.bundleVersion,
                 AssetDatabase.GetAssetDependencyHash(AfterHoursContentAuthoring.ClueTablePath),
                 AssetDatabase.GetAssetDependencyHash(AfterHoursContentAuthoring.SystemsPanelPath));
-            bool hasBundle = File.Exists("ContentBuilds/Current/after-hours-case-data") &&
-                             File.Exists("ContentBuilds/Current/manifest.json");
+            bool hasBundle = File.Exists(AfterHoursAssetBundleBootstrap.ContentRoot + "/after-hours-case-data") &&
+                             File.Exists(AfterHoursAssetBundleBootstrap.ContentRoot + "/manifest.json");
             string addressablesRoot = "Library/com.unity.addressables/aa";
             bool hasAddressables = Directory.Exists(addressablesRoot) &&
                                    Directory.GetFiles(addressablesRoot, "settings.json", SearchOption.AllDirectories).Length > 0;
@@ -101,7 +102,7 @@ namespace AfterHours.Editor
             };
             start.EnvironmentVariables[portVariable] = port.ToString();
             if (script == "content-host.js")
-                start.EnvironmentVariables["AFTER_HOURS_CONTENT_ROOT"] = Path.GetFullPath("ContentBuilds/Current");
+                start.EnvironmentVariables["AFTER_HOURS_CONTENT_ROOT"] = Path.GetFullPath(AfterHoursAssetBundleBootstrap.ContentRoot);
             try
             {
                 var process = Process.Start(start);
