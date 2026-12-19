@@ -160,6 +160,21 @@ namespace Tritone.Tests
         }
 
         [Test]
+        public void Dispose_ReleasesEveryLeaseDespiteAnEarlierFailure()
+        {
+            TestAssetProvider provider = new() { FailFirstRelease = true };
+            using var app = CreateApplication(provider, out _);
+            using var scope = app.Services.GetRequired<IAssetService>().CreateScope();
+            scope.Load<AssetTestData>("A");
+            scope.Load<AssetTestData>("B");
+
+            Assert.Throws<AggregateException>(scope.Dispose);
+            Assert.AreEqual(2, provider.ReleaseCount);
+            Assert.DoesNotThrow(scope.Dispose);
+            Assert.Throws<ObjectDisposedException>(() => scope.Load<AssetTestData>("A"));
+        }
+
+        [Test]
         public void Stop_ReleasesOutstandingAssetsDespiteAProviderFailure()
         {
             TestAssetProvider provider = new() { FailFirstRelease = true };
