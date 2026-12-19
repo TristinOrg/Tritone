@@ -59,14 +59,14 @@ namespace Tritone.Content
                 : (string[])dependencies.Clone();
             mReadOnlyDependencies = Array.AsReadOnly(mDependencies);
 
-            HashSet<string> uniqueDependencies = new(StringComparer.Ordinal);
+            HashSet<string> uniqueDependencies = mDependencies.Length > 1 ? new(StringComparer.Ordinal) : null;
             for (int i = 0, cnt = mDependencies.Length; i < cnt; i++)
             {
                 var dependency = mDependencies[i];
                 ContentValidation.ValidateValue(dependency, nameof(dependencies));
                 if (string.Equals(Name, dependency, StringComparison.Ordinal))
                     throw new InvalidOperationException($"Content bundle '{Name}' cannot depend on itself.");
-                if (!uniqueDependencies.Add(dependency))
+                if (uniqueDependencies != null && !uniqueDependencies.Add(dependency))
                     throw new InvalidOperationException($"Content bundle '{Name}' contains duplicate dependency '{dependency}'.");
             }
         }

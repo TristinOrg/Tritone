@@ -95,54 +95,59 @@ namespace Tritone.Content
         /// </summary>
         private void ValidateBundles()
         {
+            bool hasDependencies = false;
             for (int i = 0, cnt = mBundles.Length; i < cnt; i++)
             {
                 var bundle = mBundles[i] ?? throw new InvalidOperationException($"Content bundle at index {i} is null.");
+                hasDependencies |= bundle.Dependencies.Count > 0;
                 if (!mBundlesByName.TryAdd(bundle.Name, bundle))
                     throw new InvalidOperationException($"Content bundle '{bundle.Name}' is duplicated.");
                 if (!mBundlesByFileName.TryAdd(bundle.FileName, bundle))
                     throw new InvalidOperationException($"Content bundle file '{bundle.FileName}' is used more than once.");
             }
 
-            Dictionary<string, byte> states = new(mBundles.Length, StringComparer.Ordinal);
-            List<string> path                = new(mBundles.Length);
-            for (int i = 0, cnt = mBundles.Length; i < cnt; i++)
-                ValidateDependencyPath(mBundles[i], states, path);
-        }
+            if (!hasDependencies)
+                return;
 
-        /// <summary>
-        /// Validates one dependency path and detects cycles in linear graph time.
-        /// </summary>
-        /// <param name="bundle">The bundle currently being visited.</param>
-        /// <param name="states">The visitation state for every reached bundle.</param>
-        /// <param name="path">The active dependency path used for diagnostics.</param>
-        private void ValidateDependencyPath(ContentBundle bundle,
-                                            Dictionary<string, byte> states,
-                                            List<string> path)
-        {
-            if (states.TryGetValue(bundle.Name, out var state))
+            // Track the next edge explicitly so long, valid dependency chains do not
+            // consume the player thread stack. Only allocate paths when needed.
+            Dictionary<ContentBundle, bool> completed = new(mBundles.Length);
+            Stack<(ContentBundle Bundle, int Next)> path = new();
+            foreach (var root in mBundles)
             {
-                if (state == 2)
-                    return;
-                if (state == 1)
+                if (root.Dependencies.Count == 0 || !completed.TryAdd(root, false))
+                    continue;
+
+                path.Push((root, 0));
+                while (path.Count > 0)
                 {
-                    path.Add(bundle.Name);
-                    throw new InvalidOperationException($"Content bundle dependency cycle detected: {string.Join(" -> ", path)}.");
+                    var (bundle, next) = path.Pop();
+                    if (next == bundle.Dependencies.Count)
+                    {
+                        completed[bundle] = true;
+                        continue;
+                    }
+
+                    var name = bundle.Dependencies[next];
+                    if (!mBundlesByName.TryGetValue(name, out var dependency))
+                        throw new InvalidOperationException($"Content bundle '{bundle.Name}' references missing dependency '{name}'.");
+
+                    path.Push((bundle, next + 1));
+                    if (dependency.Dependencies.Count == 0)
+                        continue;
+                    if (completed.TryAdd(dependency, false))
+                        path.Push((dependency, 0));
+                    else if (!completed[dependency])
+                    {
+                        var names = new List<string>(path.Count + 1);
+                        foreach (var frame in path)
+                            names.Add(frame.Bundle.Name);
+                        names.Reverse();
+                        names.Add(name);
+                        throw new InvalidOperationException($"Content bundle dependency cycle detected: {string.Join(" -> ", names)}.");
+                    }
                 }
             }
-
-            states[bundle.Name] = 1;
-            path.Add(bundle.Name);
-            var dependencies = bundle.Dependencies;
-            for (int i = 0, cnt = dependencies.Count; i < cnt; i++)
-            {
-                var dependencyName = dependencies[i];
-                if (!mBundlesByName.TryGetValue(dependencyName, out var dependency))
-                    throw new InvalidOperationException($"Content bundle '{bundle.Name}' references missing dependency '{dependencyName}'.");
-                ValidateDependencyPath(dependency, states, path);
-            }
-            path.RemoveAt(path.Count - 1);
-            states[bundle.Name] = 2;
         }
 
         /// <summary>

@@ -194,6 +194,20 @@ namespace Tritone.Tests
             Assert.AreSame(manifest.Bundles[0], repair.Downloads[0]);
         }
 
+        [Test]
+        public void Constructor_ValidatesDeepDependenciesWithoutRecursiveCalls()
+        {
+            const int count = 10000;
+            var bundles = new ContentBundle[count];
+            for (var i = 0; i < count - 1; i++)
+                bundles[i] = new ContentBundle(i.ToString(), $"{i}.bundle", "hash", 1, (i + 1).ToString());
+            bundles[count - 1] = new ContentBundle((count - 1).ToString(), "leaf.bundle", "hash", 1);
+
+            var manifest = new ContentManifest("1", bundles, null);
+
+            Assert.AreEqual(count, manifest.Bundles.Count);
+        }
+
         private static ContentManifest CreateLocalManifest()
         {
             return new ContentManifest(
