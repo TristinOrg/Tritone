@@ -88,6 +88,13 @@ namespace Tritone.Tests
             Assert.AreEqual("UI/Login", options.Assets[0].Address);
         }
 
+        [Test]
+        public void BuildSingleBundle_RejectsMissingMappings()
+        {
+            ContentBuildOptions options = new("1", "Build", BuildTarget.StandaloneWindows64);
+            Assert.Throws<ArgumentException>(() => ContentBuildPipeline.BuildSingleBundle(options, "demo"));
+        }
+
         /// <summary>
         /// Verifies the complete Unity AssetBundle build, hash, mapping, and JSON manifest output.
         /// </summary>
@@ -116,6 +123,13 @@ namespace Tritone.Tests
                 Assert.Greater(restored.Bundles[0].Size, 0);
                 Assert.AreEqual("Tests/Payload", restored.Assets[0].Address);
                 Assert.AreEqual("tests/content", restored.Assets[0].BundleName);
+
+                ContentBuildOptions options = new("test-2", Path.Combine(outputPath, "isolated"),
+                                                  BuildTarget.StandaloneWindows64, assets: mappings);
+                var isolated = ContentBuildPipeline.BuildSingleBundle(options, "demo");
+                Assert.AreEqual(1, isolated.Manifest.Bundles.Count);
+                Assert.AreEqual("demo", isolated.Manifest.Assets[0].BundleName);
+                Assert.AreEqual("tests/content", AssetImporter.GetAtPath(TestAssetPath).assetBundleName);
             }
             finally
             {

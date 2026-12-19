@@ -25,15 +25,40 @@ namespace Tritone.Editor.ContentBuild
         /// </summary>
         /// <param name="options">The complete content build definition.</param>
         /// <returns>The generated manifest and output location.</returns>
-        public static ContentBuildResult Build(ContentBuildOptions options)
+        public static ContentBuildResult Build(ContentBuildOptions options) => Build(options, null);
+
+        /// <summary>Builds only the mapped assets without changing project bundle assignments.</summary>
+        /// <param name="options">Build settings with at least one explicit asset mapping.</param>
+        /// <param name="bundleName">Name of the single output bundle.</param>
+        /// <returns>The generated manifest and output location.</returns>
+        public static ContentBuildResult BuildSingleBundle(ContentBuildOptions options, string bundleName)
+        {
+            if (string.IsNullOrWhiteSpace(bundleName))
+                throw new ArgumentException("A bundle name is required.", nameof(bundleName));
+            if (options.Assets == null || options.Assets.Length == 0)
+                throw new ArgumentException("At least one mapped asset is required.", nameof(options));
+
+            AssetBundleBuild bundle = new()
+            {
+                assetBundleName = bundleName,
+                assetNames      = Array.ConvertAll(options.Assets, GetAssetPath)
+            };
+            return Build(options, new[] { bundle });
+        }
+
+        private static string GetAssetPath(ContentBuildAsset asset) => asset.AssetPath;
+
+        private static ContentBuildResult Build(ContentBuildOptions options, AssetBundleBuild[] builds)
         {
             var outputPath = Path.GetFullPath(options.OutputPath);
             Directory.CreateDirectory(outputPath);
-            var unityManifest = BuildPipeline.BuildAssetBundles(outputPath, options.BundleOptions, options.Target);
+            var unityManifest = builds == null
+                ? BuildPipeline.BuildAssetBundles(outputPath, options.BundleOptions, options.Target)
+                : BuildPipeline.BuildAssetBundles(outputPath, builds, options.BundleOptions, options.Target);
             if (!unityManifest)
                 throw new InvalidOperationException("Unity did not produce an AssetBundle manifest.");
 
-            var manifest = CreateManifest(options.Version, outputPath, unityManifest, options.Assets);
+            var manifest = CreateManifest(options.Version, outputPath, unityManifest, options.Assets, builds?[0].assetNames);
             var manifestPath = Path.Combine(outputPath, ManifestFileName);
             var serializer = new UnityJsonContentManifestSerializer();
             WriteTextAtomically(manifestPath, serializer.Serialize(manifest));
@@ -48,10 +73,12 @@ namespace Tritone.Editor.ContentBuild
         /// <param name="unityManifest">Unity's completed AssetBundle dependency manifest.</param>
         /// <param name="configuredAssets">Explicit public address mappings, or an empty array to use asset paths.</param>
         /// <returns>A validated runtime content manifest.</returns>
+        /// <param name="explicitPaths">Input paths for a single explicitly built bundle.</param>
         internal static ContentManifest CreateManifest(string version,
                                                        string outputPath,
                                                        AssetBundleManifest unityManifest,
-                                                       ContentBuildAsset[] configuredAssets)
+                                                       ContentBuildAsset[] configuredAssets,
+                                                       string[] explicitPaths = null)
         {
             var bundleNames = unityManifest.GetAllAssetBundles();
             Array.Sort(bundleNames, StringComparer.Ordinal);
@@ -68,7 +95,7 @@ namespace Tritone.Editor.ContentBuild
                 Array.Sort(dependencies, StringComparer.Ordinal);
                 bundles[i] = new ContentBundle(bundleName, bundleName, ComputeSha256(filePath), new FileInfo(filePath).Length, dependencies);
 
-                var assetPaths = AssetDatabase.GetAssetPathsFromAssetBundle(bundleName);
+                var assetPaths = explicitPaths ?? AssetDatabase.GetAssetPathsFromAssetBundle(bundleName);
                 Array.Sort(assetPaths, StringComparer.Ordinal);
                 foreach (var assetPath in assetPaths)
                 {
