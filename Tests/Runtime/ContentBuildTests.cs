@@ -15,16 +15,6 @@ namespace Tritone.Tests
     public sealed class ContentBuildTests
     {
         /// <summary>
-        /// Defines the temporary project asset folder used by the build integration test.
-        /// </summary>
-        private const string TestAssetFolder = "Assets/TritoneContentBuildTests";
-
-        /// <summary>
-        /// Defines the temporary project asset path used by the build integration test.
-        /// </summary>
-        private const string TestAssetPath = TestAssetFolder + "/payload.txt";
-
-        /// <summary>
         /// Verifies that explicit public addresses are sorted and resolved to their assigned bundles.
         /// </summary>
         [Test]
@@ -101,40 +91,46 @@ namespace Tritone.Tests
         [Test]
         public void Build_WithAssignedAssetWritesCompatibleManifest()
         {
-            var outputPath = Path.Combine(Path.GetTempPath(), "TritoneContentBuildTests", Guid.NewGuid().ToString("N"));
+            var testId = Guid.NewGuid().ToString("N");
+            var testAssetFolder = "Assets/TritoneContentBuildTests-" + testId;
+            var testAssetPath = testAssetFolder + "/payload.txt";
+            var bundleName = "tests/content-" + testId;
+            var outputPath = Path.Combine(Path.GetTempPath(), "TritoneContentBuildTests", testId);
             try
             {
-                Directory.CreateDirectory(TestAssetFolder);
-                File.WriteAllText(TestAssetPath, "tritone-content-build");
-                AssetDatabase.ImportAsset(TestAssetPath, ImportAssetOptions.ForceSynchronousImport);
-                var importer = AssetImporter.GetAtPath(TestAssetPath);
+                Directory.CreateDirectory(testAssetFolder);
+                File.WriteAllText(testAssetPath, "tritone-content-build");
+                AssetDatabase.ImportAsset(testAssetPath, ImportAssetOptions.ForceSynchronousImport);
+                var importer = AssetImporter.GetAtPath(testAssetPath);
                 Assert.IsNotNull(importer);
-                importer.assetBundleName = "tests/content";
+                importer.assetBundleName = bundleName;
                 importer.SaveAndReimport();
 
-                var mappings = new[] { new ContentBuildAsset("Tests/Payload", TestAssetPath) };
+                var mappings = new[] { new ContentBuildAsset("Tests/Payload", testAssetPath) };
                 var result = ContentBuildPipeline.Build(new ContentBuildOptions("test-1", outputPath, BuildTarget.StandaloneWindows64, assets: mappings));
                 var serialized = File.ReadAllText(result.ManifestPath);
                 var restored = new UnityJsonContentManifestSerializer().Deserialize(serialized);
 
                 Assert.AreEqual("test-1", restored.Version);
-                Assert.AreEqual(1, restored.Bundles.Count);
-                Assert.AreEqual(64, restored.Bundles[0].Hash.Length);
-                Assert.Greater(restored.Bundles[0].Size, 0);
+                Assert.IsTrue(restored.TryGetBundle(bundleName, out var bundle));
+                Assert.AreEqual(64, bundle.Hash.Length);
+                Assert.Greater(bundle.Size, 0);
                 Assert.AreEqual("Tests/Payload", restored.Assets[0].Address);
-                Assert.AreEqual("tests/content", restored.Assets[0].BundleName);
+                Assert.AreEqual(bundleName, restored.Assets[0].BundleName);
 
+                var aliases = new[] { mappings[0], new ContentBuildAsset("Tests/PayloadAlias", testAssetPath) };
                 ContentBuildOptions options = new("test-2", Path.Combine(outputPath, "isolated"),
-                                                  BuildTarget.StandaloneWindows64, assets: mappings);
+                                                  BuildTarget.StandaloneWindows64, assets: aliases);
                 var isolated = ContentBuildPipeline.BuildSingleBundle(options, "demo");
                 Assert.AreEqual(1, isolated.Manifest.Bundles.Count);
+                Assert.AreEqual(2, isolated.Manifest.Assets.Count);
                 Assert.AreEqual("demo", isolated.Manifest.Assets[0].BundleName);
-                Assert.AreEqual("tests/content", AssetImporter.GetAtPath(TestAssetPath).assetBundleName);
+                Assert.AreEqual(bundleName, AssetImporter.GetAtPath(testAssetPath).assetBundleName);
             }
             finally
             {
-                AssetDatabase.RemoveAssetBundleName("tests/content", true);
-                AssetDatabase.DeleteAsset(TestAssetFolder);
+                AssetDatabase.DeleteAsset(testAssetFolder);
+                AssetDatabase.RemoveAssetBundleName(bundleName, false);
                 if (Directory.Exists(outputPath))
                     Directory.Delete(outputPath, true);
             }
