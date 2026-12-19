@@ -26,96 +26,108 @@ namespace Tritone.Editor.Tables
                 return null;
             }
             var delimiter = Path.GetExtension(path).Equals(".tsv", StringComparison.OrdinalIgnoreCase) ? '\t' : ',';
-            var rows      = Parse(File.ReadAllText(path), delimiter, path, diagnostics);
-            if (rows == null || rows.Count == 0)
-            {
-                diagnostics.Error("TRT-TABLE-1002", "Table source has no header row.", new TableSourceLocation(path, 1, 1));
-                return null;
-            }
-            var headers = rows[0].Cells;
-            rows.RemoveAt(0);
-            return new TableSourceData(path, headers, rows.ToArray());
+            using var reader = File.OpenText(path);
+            return Parse(reader, delimiter, path, diagnostics);
         }
 
-        /// <summary>Parses quoted delimited text while preserving source row numbers.</summary>
-        /// <param name="text">The complete source text.</param>
-        /// <param name="delimiter">The field delimiter.</param>
-        /// <param name="source">The source path used by diagnostics.</param>
-        /// <param name="diagnostics">The diagnostic destination.</param>
-        /// <returns>The parsed rows, or null when quotes are malformed.</returns>
-        private static List<TableSourceRow> Parse(string text, char delimiter, string source, TableDiagnosticCollection diagnostics)
+        /// <summary>Reads quoted records without buffering the file and tracks physical line numbers.</summary>
+        private static TableSourceData Parse(TextReader reader, char delimiter, string path, TableDiagnosticCollection diagnostics)
         {
-            var rows      = new List<TableSourceRow>();
-            var cells     = new List<string>();
-            var cell      = new StringBuilder();
-            var quoted    = false;
-            var rowNumber = 1;
-            for (var i = 0; i < text.Length; i++)
+            var rows = new List<TableSourceRow>();
+            var cells = new List<string>();
+            var cell = new StringBuilder();
+            string[] headers = null;
+            var headerLine = 0;
+            var line = 1;
+            var startLine = 1;
+            var quoted = false;
+            var closed = false;
+            while (true)
             {
-                var character = text[i];
+                var next = reader.Read();
+                var end = next < 0;
+                var character = (char)next;
+                var newLine = character is '\r' or '\n';
+                var crlf = character == '\r' && reader.Peek() == '\n';
+                if (crlf)
+                    reader.Read();
+                if (newLine)
+                    line++;
+
                 if (quoted)
                 {
+                    if (end)
+                    {
+                        diagnostics.Error("TRT-TABLE-1003", "Table source contains an unclosed quoted field.",
+                                          new TableSourceLocation(path, startLine, cells.Count + 1));
+                        return null;
+                    }
                     if (character == '"')
                     {
-                        if (i + 1 < text.Length && text[i + 1] == '"')
+                        if (reader.Peek() == '"')
                         {
                             cell.Append('"');
-                            i++;
+                            reader.Read();
                         }
                         else
                         {
                             quoted = false;
+                            closed = true;
                         }
                     }
                     else
                     {
                         cell.Append(character);
+                        if (crlf)
+                            cell.Append('\n');
                     }
                     continue;
                 }
-                if (character == '"' && cell.Length == 0)
-                {
-                    quoted = true;
-                    continue;
-                }
-                if (character == delimiter)
+                if (end || newLine || character == delimiter)
                 {
                     cells.Add(cell.ToString());
                     cell.Clear();
-                    continue;
-                }
-                if (character is '\r' or '\n')
-                {
-                    if (character == '\r' && i + 1 < text.Length && text[i + 1] == '\n')
-                    {
-                        i++;
-                    }
-                    cells.Add(cell.ToString());
-                    cell.Clear();
+                    closed = false;
+                    if (!end && !newLine)
+                        continue;
                     if (!IsEmpty(cells))
                     {
-                        rows.Add(new TableSourceRow(rowNumber, cells.ToArray()));
+                        if (headers == null)
+                        {
+                            headers = cells.ToArray();
+                            headerLine = startLine;
+                        }
+                        else if (cells.Count > headers.Length)
+                        {
+                            diagnostics.Error("TRT-TABLE-1005", "Table row has more cells than the header.",
+                                              new TableSourceLocation(path, startLine, headers.Length + 1));
+                        }
+                        else
+                            rows.Add(new TableSourceRow(startLine, cells.ToArray()));
                     }
+                    if (end)
+                        break;
                     cells.Clear();
-                    rowNumber++;
+                    startLine = line;
                     continue;
                 }
-                cell.Append(character);
+                if (closed || character == '"' && cell.Length > 0)
+                {
+                    diagnostics.Error("TRT-TABLE-1004", "Unexpected text around a quoted field.",
+                                      new TableSourceLocation(path, startLine, cells.Count + 1));
+                    return null;
+                }
+                if (character == '"')
+                    quoted = true;
+                else
+                    cell.Append(character);
             }
-            if (quoted)
+            if (headers == null)
             {
-                diagnostics.Error("TRT-TABLE-1003", "Table source contains an unclosed quoted field.", new TableSourceLocation(source, rowNumber, cells.Count + 1));
+                diagnostics.Error("TRT-TABLE-1002", "Table source has no header row.", new TableSourceLocation(path, 1, 1));
                 return null;
             }
-            if (cell.Length > 0 || cells.Count > 0)
-            {
-                cells.Add(cell.ToString());
-                if (!IsEmpty(cells))
-                {
-                    rows.Add(new TableSourceRow(rowNumber, cells.ToArray()));
-                }
-            }
-            return rows;
+            return new TableSourceData(path, headers, rows.ToArray(), headerLine);
         }
 
         /// <summary>Checks whether one source row contains no values.</summary>

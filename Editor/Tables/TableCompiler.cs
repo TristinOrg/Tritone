@@ -78,8 +78,8 @@ namespace Tritone.Editor.Tables
             foreach (var table in tables)
             {
                 var source     = ReadSource(table, diagnostics);
-                var definition = InferDefinition(table, source, diagnostics, out source, out var inferred);
-                if (!ValidateDefinition(definition, inferred, tableDefinitions, diagnostics, out var fieldTypes))
+                var definition = InferDefinition(table, source, diagnostics, out source);
+                if (!ValidateDefinition(definition, source, tableDefinitions, diagnostics, out var fieldTypes))
                 {
                     continue;
                 }
@@ -150,11 +150,9 @@ namespace Tritone.Editor.Tables
         private static TableDefinition InferDefinition(TableDefinition table,
                                                        TableSourceData source,
                                                        TableDiagnosticCollection diagnostics,
-                                                       out TableSourceData dataSource,
-                                                       out bool inferred)
+                                                       out TableSourceData dataSource)
         {
             dataSource = source;
-            inferred   = false;
             if (table == null || table.Fields != null && table.Fields.Length > 0)
             {
                 return table;
@@ -182,8 +180,7 @@ namespace Tritone.Editor.Tables
             }
             var rows = new TableSourceRow[source.Rows.Length - 1];
             Array.Copy(source.Rows, 1, rows, 0, rows.Length);
-            dataSource = new TableSourceData(source.Source, source.Headers, rows);
-            inferred   = true;
+            dataSource = new TableSourceData(source.Source, source.Headers, rows, source.HeaderLine, typeRow.Number);
             return new TableDefinition
             {
                 Name     = table.Name,
@@ -221,13 +218,13 @@ namespace Tritone.Editor.Tables
 
         /// <summary>Validates one definition and resolves its field types.</summary>
         /// <param name="table">The table definition.</param>
-        /// <param name="inferred">Whether the definition fields came from source headers and a type row.</param>
+        /// <param name="source">Optional raw table with physical field locations.</param>
         /// <param name="tableDefinitions">The first definition encountered for each table name.</param>
         /// <param name="diagnostics">The diagnostic destination.</param>
         /// <param name="fieldTypes">The resolved field types.</param>
         /// <returns>True when code generation can continue.</returns>
         private bool ValidateDefinition(TableDefinition table,
-                                        bool inferred,
+                                        TableSourceData source,
                                         Dictionary<string, TableDefinition> tableDefinitions,
                                         TableDiagnosticCollection diagnostics,
                                         out ITableFieldType[] fieldTypes)
@@ -284,8 +281,8 @@ namespace Tritone.Editor.Tables
             for (var i = 0; i < table.Fields.Length; i++)
             {
                 var field        = table.Fields[i];
-                var nameLocation = new TableSourceLocation(table.Source, inferred ? 1 : 0, i + 1);
-                var typeLocation = new TableSourceLocation(table.Source, inferred ? 2 : 0, i + 1);
+                var nameLocation = new TableSourceLocation(table.Source, source?.TypeLine > 0 ? source.HeaderLine : 0, i + 1);
+                var typeLocation = new TableSourceLocation(table.Source, source?.TypeLine ?? 0, i + 1);
                 if (field == null)
                 {
                     diagnostics.Error("TRT-TABLE-2201", $"Table '{table.Name}' field {i} is null.", nameLocation);
@@ -424,7 +421,7 @@ namespace Tritone.Editor.Tables
                 var header = source.Headers[i]?.Trim();
                 if (string.IsNullOrEmpty(header) || !headerIndexes.TryAdd(header, i))
                 {
-                    diagnostics.Error("TRT-TABLE-3002", $"Source header '{header}' is empty or duplicated.", new TableSourceLocation(source.Source, 1, i + 1));
+                    diagnostics.Error("TRT-TABLE-3002", $"Source header '{header}' is empty or duplicated.", new TableSourceLocation(source.Source, source.HeaderLine, i + 1));
                 }
             }
             var columns = new int[table.Fields.Length];
@@ -432,7 +429,7 @@ namespace Tritone.Editor.Tables
             {
                 if (!headerIndexes.TryGetValue(table.Fields[i].Name, out columns[i]))
                 {
-                    diagnostics.Error("TRT-TABLE-3003", $"Source is missing required field '{table.Fields[i].Name}'.", new TableSourceLocation(source.Source, 1, 0));
+                    diagnostics.Error("TRT-TABLE-3003", $"Source is missing required field '{table.Fields[i].Name}'.", new TableSourceLocation(source.Source, source.HeaderLine, 0));
                 }
             }
             return diagnostics.HasErrors ? null : columns;

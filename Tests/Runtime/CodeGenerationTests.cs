@@ -530,5 +530,35 @@ namespace Tritone.Tests
             Assert.AreEqual("a b &amp; &lt;c&gt; d", GenerationUtility.EscapeXml("a\r\nb & <c>\u2028d"));
             Assert.AreEqual(@"a\r\nb\u2028c", GenerationUtility.EscapeLiteral("a\r\nb\u2028c"));
         }
+
+        [TestCase("1,un\"quoted", "TRT-TABLE-1004")]
+        [TestCase("1,\"quoted\"tail", "TRT-TABLE-1004")]
+        [TestCase("1,\"unclosed", "TRT-TABLE-1003")]
+        [TestCase("1,extra,cell", "TRT-TABLE-1005")]
+        public void Tables_InvalidDelimitedRecordsDoNotWriteOutputs(string record, string code)
+        {
+            Directory.CreateDirectory(mOutputPath);
+            var path = Path.Combine(mOutputPath, "Roles.csv");
+            File.WriteAllText(path, "Id,Name\nint,string\n" + record);
+            var result = TableCodeGenerator.Compile(CreateSourceSchema(path));
+            Assert.IsFalse(result.Succeeded);
+            Assert.AreEqual(3, GetDiagnostic(result.Diagnostics, code).Location.Row);
+            Assert.AreEqual(1, Directory.GetFiles(mOutputPath).Length);
+        }
+
+        [Test]
+        public void Tables_MultilineFieldsPreserveTextAndPhysicalLineNumbers()
+        {
+            Directory.CreateDirectory(mOutputPath);
+            var path = Path.Combine(mOutputPath, "Roles.csv");
+            File.WriteAllText(path, "\nId,Name\n\nint,string\n1,\"a\r\nb\"\"c\"\nbad,end");
+            var source = new DelimitedTableSourceReader().Read(path, new TableDiagnosticCollection());
+            Assert.AreEqual("a\r\nb\"c", source.Rows[1].Cells[1]);
+            var result = TableCodeGenerator.Compile(CreateSourceSchema(path));
+            Assert.AreEqual(7, GetDiagnostic(result.Diagnostics, "TRT-TABLE-3101").Location.Row);
+            File.WriteAllText(path, "\nId,Name\n\nint,unknown\n");
+            result = TableCodeGenerator.Compile(CreateSourceSchema(path));
+            Assert.AreEqual(4, GetDiagnostic(result.Diagnostics, "TRT-TABLE-2204").Location.Row);
+        }
     }
 }
