@@ -307,11 +307,10 @@ namespace AfterHours.Bootstrap
                         break;
                     case "tweens":
                         CancelTween(mTween);
-                        mTween = Tween(0f, 1f, 1.25, value =>
-                        {
-                            mProgress(value);
-                            mReport($"Tritone interpolated the value to {value:P0}.");
-                        });
+                        mProgress(0f);
+                        mReport(Catalog.Localize("Tween running…", "补间进行中…", "補間中…"));
+                        mTween = Tween(0f, 1f, 1.25, mProgress, completed: () =>
+                            mReport(Catalog.Localize("Tween completed at 100%.", "补间完成，进度 100%。", "補間が 100% に達しました。")));
                         break;
                     case "scene-modules-switching":
                         mAlternate = !mAlternate;

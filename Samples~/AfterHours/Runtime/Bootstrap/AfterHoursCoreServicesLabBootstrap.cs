@@ -1,6 +1,4 @@
 using AfterHours.UI;
-using Tritone.Dispatching;
-using Tritone.Diagnostics;
 using Tritone.Kernel;
 using Tritone.Timing;
 using Tritone.Unity;
@@ -18,8 +16,7 @@ namespace AfterHours.Bootstrap
 
         protected override void Configure(GameApplicationBuilder builder)
         {
-            builder.UseTimers().UseMainThreadDispatcher()
-                   .UseRuntimeDiagnostics(ELogLevel.Debug, 64, 0.5d);
+            builder.UseTimers();
         }
 
         protected override void Awake()
