@@ -37,33 +37,38 @@ if ($manifest.samples) {
         $assetRoots += $sample.path
     }
 }
+# Include top-level assets and folder metadata in the same GUID namespace.
+# Unity ignores hidden paths and folders ending in "~" until a sample is imported.
+$items = @(
+    Get-ChildItem -LiteralPath $root | Where-Object { $_.Name -notmatch '^\.|~$' }
+    foreach ($assetRoot in $assetRoots) {
+        Get-ChildItem -LiteralPath (Join-Path $root $assetRoot) -Recurse -Force
+    }
+)
 $guids = @{}
-foreach ($assetRoot in $assetRoots) {
-    $path = Join-Path $root $assetRoot
-    foreach ($item in Get-ChildItem -LiteralPath $path -Recurse -Force) {
-        if ($item.Name.EndsWith('.meta', [StringComparison]::OrdinalIgnoreCase)) {
-            $assetPath = $item.FullName.Substring(0, $item.FullName.Length - 5)
-            if (-not (Test-Path -LiteralPath $assetPath)) {
-                throw "Orphaned meta file: $($item.FullName)"
-            }
-
-            $guidLine = Select-String -LiteralPath $item.FullName -Pattern '^guid: ([0-9a-f]{32})$'
-            if (-not $guidLine) {
-                throw "Missing or invalid GUID: $($item.FullName)"
-            }
-            $guid = $guidLine.Matches[0].Groups[1].Value
-            if ($guids.ContainsKey($guid)) {
-                throw "Duplicate GUID '$guid': $($guids[$guid]) and $($item.FullName)"
-            }
-            $guids.Add($guid, $item.FullName)
-            continue
-        }
-
-        $metaPath = "$($item.FullName).meta"
-        if (-not (Test-Path -LiteralPath $metaPath)) {
+$guidPattern = [regex]'(?m)^guid: ([0-9a-f]{32})\r?$'
+foreach ($item in $items) {
+    if ($item.Extension -ne '.meta') {
+        if (-not [IO.File]::Exists("$($item.FullName).meta")) {
             throw "Missing meta file: $($item.FullName)"
         }
+        continue
     }
+
+    $assetPath = $item.FullName.Substring(0, $item.FullName.Length - 5)
+    if (-not ([IO.File]::Exists($assetPath) -or [IO.Directory]::Exists($assetPath))) {
+        throw "Orphaned meta file: $($item.FullName)"
+    }
+
+    $guidLines = $guidPattern.Matches([IO.File]::ReadAllText($item.FullName))
+    if ($guidLines.Count -ne 1) {
+        throw "Expected one valid GUID: $($item.FullName)"
+    }
+    $guid = $guidLines[0].Groups[1].Value
+    if ($guids.ContainsKey($guid)) {
+        throw "Duplicate GUID '$guid': $($guids[$guid]) and $($item.FullName)"
+    }
+    $guids.Add($guid, $item.FullName)
 }
 
 $runtimeEditorReferences = Get-ChildItem -LiteralPath (Join-Path $root 'Runtime') -Recurse -Filter '*.cs' |
