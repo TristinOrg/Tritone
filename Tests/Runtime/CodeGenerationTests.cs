@@ -600,5 +600,29 @@ namespace Tritone.Tests
             Assert.IsTrue(strings.TryConvert("prefix\"\\\n", out var escaped));
             Assert.AreEqual("\"prefix\\\"\\\\\\n\"", escaped);
         }
+
+        [Test]
+        public void UIView_ValidatesAllFieldsBeforeAddingTheComponent()
+        {
+            var root = new GameObject("Test", typeof(UIPrefabRef));
+            try
+            {
+                var authoring = root.GetComponent<UIPrefabRef>();
+                authoring.Namespace = typeof(UITestView).Namespace;
+                authoring.ClassName = nameof(UITestView);
+                authoring.References = null;
+                StringAssert.Contains("class UITestView", UIViewCodeGenerator.BuildSource(authoring, authoring.ClassName));
+                authoring.References = new[] { new UIViewReference { Name = "Unknown", Value = root } };
+                UnityEngine.TestTools.LogAssert.Expect(LogType.Error,
+                    "UIView field 'Unknown' does not match its prefab reference. Regenerate the script.");
+
+                Assert.IsFalse(UIViewCodeGenerator.Bind(authoring));
+                Assert.IsNull(root.GetComponent<UITestView>());
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
     }
 }

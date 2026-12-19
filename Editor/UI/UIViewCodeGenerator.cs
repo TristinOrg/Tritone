@@ -47,6 +47,20 @@ namespace Tritone.Editor.UI
                 return false;
             }
 
+            var references = prefabRef.References ?? Array.Empty<UIViewReference>();
+            var fields = new FieldInfo[references.Length];
+            for (var i = 0; i < references.Length; i++)
+            {
+                var reference = references[i];
+                var field = type.GetField(reference.Name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+                if (field == null || field.IsInitOnly || !field.FieldType.IsInstanceOfType(reference.Value))
+                {
+                    Debug.LogError($"UIView field '{reference.Name}' does not match its prefab reference. Regenerate the script.", prefabRef);
+                    return false;
+                }
+                fields[i] = field;
+            }
+
             var view = prefabRef.GetComponent(type) as UIView;
             if (!view)
                 view = Undo.AddComponent(prefabRef.gameObject, type) as UIView;
@@ -54,16 +68,8 @@ namespace Tritone.Editor.UI
                 return false;
 
             Undo.RecordObject(view, "Bind generated UIView");
-            foreach (var reference in prefabRef.References)
-            {
-                var field = type.GetField(reference.Name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
-                if (field == null || !field.FieldType.IsInstanceOfType(reference.Value))
-                {
-                    Debug.LogError($"UIView field '{reference.Name}' does not match its prefab reference. Regenerate the script.", prefabRef);
-                    return false;
-                }
-                field.SetValue(view, reference.Value);
-            }
+            for (var i = 0; i < references.Length; i++)
+                fields[i].SetValue(view, references[i].Value);
             view.SortingNodes = prefabRef.SortingNodes;
             EditorUtility.SetDirty(view);
             PrefabUtility.RecordPrefabInstancePropertyModifications(view);
@@ -114,7 +120,7 @@ namespace Tritone.Editor.UI
             code.Line($"/// Provides strongly typed references for the {GenerationUtility.EscapeXml(prefabRef.name)} prefab.");
             code.Line("/// </summary>");
             code.Open($"public sealed class {className} : global::Tritone.Unity.UI.UIView");
-            foreach (var reference in prefabRef.References)
+            foreach (var reference in prefabRef.References ?? Array.Empty<UIViewReference>())
             {
                 var description = string.IsNullOrWhiteSpace(reference.Description) ? reference.Name : reference.Description;
                 var typeName    = "global::" + reference.Value.GetType().FullName.Replace('+', '.');
@@ -158,7 +164,7 @@ namespace Tritone.Editor.UI
                 return true;
 
             HashSet<string> names = new(StringComparer.Ordinal) { className, nameof(UIView.SortingNodes) };
-            foreach (var reference in prefabRef.References)
+            foreach (var reference in prefabRef.References ?? Array.Empty<UIViewReference>())
             {
                 if (!reference.Value)
                 {
