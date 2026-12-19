@@ -31,10 +31,10 @@ namespace Tritone.Networking
         /// </summary>
         private readonly INetworkConnectionHandshake mHandshake;
 
-        /// <summary>
-        /// Cancels connection validation when the module stops.
-        /// </summary>
-        private readonly CancellationTokenSource mLifetimeCancellation = new();
+        // Each connection attempt owns its validation and any late continuations.
+        private CancellationTokenSource mConnection;
+        private volatile bool mStopped;
+        private int mFaulted;
 
         // Protects frames received from a background transport thread.
         private readonly object mQueueLock = new();
@@ -105,34 +105,31 @@ namespace Tritone.Networking
 
         public INetworkScope CreateScope()
         {
+            ThrowIfStopped();
             return new NetworkScope(this);
         }
 
         public async Task ConnectAsync(string host, int port)
         {
+            ThrowIfStopped();
+            if (mConnection != null && mTransport.State != ENetworkState.Disconnected)
+                throw new InvalidOperationException("The network connection is already active.");
+
             mHost             = host;
             mPort             = port;
             mManualDisconnect = false;
             ResetReconnect();
-            mHandshakeComplete = false;
-            try
-            {
-                await mTransport.ConnectAsync(host, port);
-                await ExecuteHandshakeAsync();
-            }
-            catch
-            {
-                await mTransport.DisconnectAsync();
-                throw;
-            }
+            ResetSession();
+            await ConnectTransportAsync(false);
         }
 
-        public async Task DisconnectAsync()
+        public Task DisconnectAsync()
         {
+            ThrowIfStopped();
             mManualDisconnect = true;
             ResetReconnect();
-            CancelRequests();
-            await mTransport.DisconnectAsync();
+            ResetSession();
+            return mTransport.DisconnectAsync();
         }
 
         public Task SendAsync<T>(T message) where T : class
@@ -216,6 +213,8 @@ namespace Tritone.Networking
         {
             NotifyState();
             UpdateReconnect(time.UnscaledDeltaTime);
+            if (!CanDispatch)
+                return;
             for (int i = 0; i < mMaxFramesPerUpdate; i++)
             {
                 byte[] frame;
@@ -226,6 +225,8 @@ namespace Tritone.Networking
                     frame = mReceived.Dequeue();
                 }
                 Dispatch(mSerializer.Deserialize(frame));
+                if (!CanDispatch)
+                    return;
             }
             mHeartbeat?.Update(time.UnscaledDeltaTime);
         }
@@ -234,20 +235,45 @@ namespace Tritone.Networking
         {
             mTransport.Received -= OnReceived;
             mTransport.Faulted  -= OnFaulted;
-            mLifetimeCancellation.Cancel();
+            mStopped = true;
             mBindings.Clear();
             StateChanged = null;
             mManualDisconnect = true;
             ResetReconnect();
-            CancelRequests();
+            try
+            {
+                ResetSession();
+            }
+            finally
+            {
+                mTransport.Dispose();
+            }
+        }
+
+        private bool CanDispatch => !mStopped &&
+                                    mTransport.State == ENetworkState.Connected &&
+                                    (mHandshake == null || mHandshakeComplete);
+
+        private void ResetSession()
+        {
+            var connection = mConnection;
+            mConnection        = null;
+            mHandshakeComplete = false;
+            mHandshakeRunning  = false;
+            Interlocked.Exchange(ref mFaulted, 0);
+            mHeartbeat?.Reset();
             lock (mQueueLock)
                 mReceived.Clear();
-            mTransport.Dispose();
-            mLifetimeCancellation.Dispose();
+            CancelRequests();
+            if (connection == null)
+                return;
+            using (connection)
+                connection.Cancel();
         }
 
         internal void Add(NetworkBinding binding)
         {
+            ThrowIfStopped();
             if (mBindings.TryGetValue(binding.MessageType, out var head))
             {
                 binding.Next = head;
@@ -277,13 +303,16 @@ namespace Tritone.Networking
             if (frame == null || (mHandshake != null && mHandshake.IsControlFrame(frame)))
                 return;
             lock (mQueueLock)
-                mReceived.Enqueue(frame);
+            {
+                if (!mStopped && !mManualDisconnect)
+                    mReceived.Enqueue(frame);
+            }
         }
 
         private void OnFaulted(Exception exception)
         {
+            Interlocked.Exchange(ref mFaulted, 1);
             Logger.Error("Network transport failed.", exception);
-            BeginReconnect();
         }
 
         private void Dispatch(object message)
@@ -301,7 +330,7 @@ namespace Tritone.Networking
                 }
             }
             mBindings.TryGetValue(message.GetType(), out var binding);
-            while (binding != null)
+            while (binding != null && CanDispatch)
             {
                 binding.Callback?.Invoke(message);
                 binding = binding.Next;
@@ -310,11 +339,17 @@ namespace Tritone.Networking
 
         private void NotifyState()
         {
-            if (mTransport.State == ENetworkState.Disconnected &&
-                mLastState == ENetworkState.Connected)
+            var faulted = Interlocked.Exchange(ref mFaulted, 0) != 0;
+            if (faulted || (mTransport.State == ENetworkState.Disconnected &&
+                            (mHandshakeComplete || mLastState == ENetworkState.Connected)))
             {
-                mHandshakeComplete = false;
-                BeginReconnect();
+                if (mHandshakeRunning)
+                    mConnection?.Cancel();
+                else if (!mReconnectRunning)
+                {
+                    ResetSession();
+                    BeginReconnect();
+                }
             }
             var state = State;
             if (state == mLastState)
@@ -345,37 +380,65 @@ namespace Tritone.Networking
                 return;
             mReconnectPending = false;
             mReconnectRunning = true;
-            _ = ReconnectAsync();
+            _ = ConnectTransportAsync(true);
         }
 
-        private async Task ReconnectAsync()
+        private async Task ConnectTransportAsync(bool reconnect)
         {
+            var connection = new CancellationTokenSource();
+            var token = connection.Token;
+            mConnection = connection;
             try
             {
                 await mTransport.ConnectAsync(mHost, mPort);
-                mHandshakeComplete = false;
-                await ExecuteHandshakeAsync();
+                token.ThrowIfCancellationRequested();
+                if (mHandshake != null)
+                {
+                    mHandshakeRunning = true;
+                    await mHandshake.ExecuteAsync(mTransport, token);
+                    token.ThrowIfCancellationRequested();
+                }
+                mHandshakeRunning  = false;
+                mHandshakeComplete = true;
                 ResetReconnect();
-            }
-            catch (NetworkProtocolHandshakeException exception)
-            {
-                Logger.Error("Network reconnect protocol handshake failed.", exception);
-                mReconnectRunning = false;
-                await mTransport.DisconnectAsync();
             }
             catch (Exception exception)
             {
-                Logger.Error("Network reconnect attempt failed.", exception);
-                await mTransport.DisconnectAsync();
-                mReconnectAttempts++;
-                mReconnectRunning = false;
-                if (mReconnectAttempts >= mReconnect.MaximumAttempts)
+                // A manual disconnect or a new attempt owns the transport now.
+                if (mConnection != connection)
+                {
+                    if (!reconnect)
+                        throw;
                     return;
+                }
+
+                mHandshakeRunning = false;
+                try
+                {
+                    await mTransport.DisconnectAsync();
+                }
+                catch (Exception cleanup)
+                {
+                    Logger.Error("Network disconnect after failed connection failed.", cleanup);
+                }
+                if (mConnection != connection)
+                {
+                    if (!reconnect)
+                        throw;
+                    return;
+                }
+
+                ResetSession();
+                if (!reconnect)
+                    throw;
+                Logger.Error("Network reconnect attempt failed.", exception);
+                mReconnectRunning = false;
+                if (exception is NetworkProtocolHandshakeException ||
+                    ++mReconnectAttempts >= mReconnect.MaximumAttempts)
+                    return;
+
                 mReconnectElapsed = 0.0;
-                mReconnectDelay   = Math.Min(
-                    mReconnect.MaximumDelay,
-                    mReconnect.InitialDelay *
-                    Math.Pow(mReconnect.DelayMultiplier, mReconnectAttempts));
+                mReconnectDelay   = Math.Min(mReconnect.MaximumDelay, mReconnectDelay * mReconnect.DelayMultiplier);
                 mReconnectPending = true;
             }
         }
@@ -389,28 +452,10 @@ namespace Tritone.Networking
             mReconnectDelay    = 0.0;
         }
 
-        /// <summary>
-        /// Executes optional connection validation and marks application traffic as available.
-        /// </summary>
-        /// <returns>A task that completes when connection validation succeeds.</returns>
-        private async Task ExecuteHandshakeAsync()
+        private void ThrowIfStopped()
         {
-            if (mHandshake == null)
-            {
-                mHandshakeComplete = true;
-                return;
-            }
-
-            mHandshakeRunning = true;
-            try
-            {
-                await mHandshake.ExecuteAsync(mTransport, mLifetimeCancellation.Token);
-                mHandshakeComplete = true;
-            }
-            finally
-            {
-                mHandshakeRunning = false;
-            }
+            if (mStopped)
+                throw new ObjectDisposedException(nameof(NetworkModule));
         }
 
         /// <summary>
@@ -418,6 +463,7 @@ namespace Tritone.Networking
         /// </summary>
         private void EnsureHandshakeComplete()
         {
+            ThrowIfStopped();
             if (mHandshake != null && !mHandshakeComplete)
                 throw new InvalidOperationException("Network application traffic is unavailable before the connection handshake completes.");
         }

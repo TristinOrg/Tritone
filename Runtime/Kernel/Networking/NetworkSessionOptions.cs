@@ -174,6 +174,7 @@ namespace Tritone.Networking
         private double mReceiveElapsed;
         private bool mSending;
         private bool mReceivedPong;
+        private int mGeneration;
 
         internal HeartbeatSession(IMessageSerializer serializer,
                                   INetworkTransport transport,
@@ -210,7 +211,7 @@ namespace Tritone.Networking
 
             mSendElapsed = 0.0;
             mSending     = true;
-            _ = SendAsync();
+            _ = SendAsync(mGeneration);
         }
 
         public void Observe(object message)
@@ -221,13 +222,14 @@ namespace Tritone.Networking
 
         public void Reset()
         {
+            mGeneration++;
             mSendElapsed    = 0.0;
             mReceiveElapsed = 0.0;
             mReceivedPong   = false;
             mSending        = false;
         }
 
-        private async Task SendAsync()
+        private async Task SendAsync(int generation)
         {
             try
             {
@@ -235,11 +237,13 @@ namespace Tritone.Networking
             }
             catch
             {
-                await mTransport.DisconnectAsync();
+                if (generation == mGeneration)
+                    await mTransport.DisconnectAsync();
             }
             finally
             {
-                mSending = false;
+                if (generation == mGeneration)
+                    mSending = false;
             }
         }
     }

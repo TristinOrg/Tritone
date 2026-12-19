@@ -15,6 +15,72 @@ namespace Tritone.Tests
     public sealed class NetworkTests
     {
         [Test]
+        public void Handshake_GatesInboundMessagesAndHeartbeatsUntilReady()
+        {
+            MessageSerializer serializer = new();
+            serializer.Register(1, new PingCodec());
+            TestTransport transport = new();
+            PendingHandshake handshake = new();
+            var options = new NetworkSessionOptions()
+                .UseHandshake(handshake)
+                .UseHeartbeat<Ping, Ping>(() => new Ping(), 0.5, 1.5);
+            using var application = new GameApplicationBuilder().UseNetwork(serializer, transport, options).Build();
+            application.Start();
+            var network = application.Services.GetRequired<INetworkService>();
+            using var scope = network.CreateScope();
+            var count = 0;
+            scope.Bind<Ping>(_ => count++);
+            var connect = network.ConnectAsync("localhost", 9000);
+            transport.Push(serializer.Serialize(new Ping()));
+
+            application.Update(new FrameTime(0, 1, 0, 1));
+            Assert.AreEqual(0, count);
+            Assert.IsNull(transport.LastSent);
+            Assert.Throws<InvalidOperationException>(() => network.SendAsync(new Ping()));
+            handshake.Entry.SetResult(true);
+            connect.GetAwaiter().GetResult();
+            application.Update(new FrameTime(0, 1, 0, 2));
+            Assert.AreEqual(1, count);
+            Assert.IsNotNull(transport.LastSent);
+        }
+
+        [Test]
+        public void Disconnect_CancelsHandshakeAndPreventsLateReconnect()
+        {
+            TestTransport transport = new();
+            PendingHandshake handshake = new();
+            var options = new NetworkSessionOptions().UseHandshake(handshake).UseReconnect(3, 0);
+            using var application = new GameApplicationBuilder()
+                .UseNetwork(new MessageSerializer(), transport, options)
+                .Build();
+            application.Start();
+            var network = application.Services.GetRequired<INetworkService>();
+            var connect = network.ConnectAsync("localhost", 9000);
+
+            network.DisconnectAsync().GetAwaiter().GetResult();
+            Assert.IsTrue(handshake.Token.IsCancellationRequested);
+            handshake.Entry.SetResult(true);
+            Assert.IsTrue(connect.IsCanceled);
+            application.Update(default);
+            Assert.AreEqual(ENetworkState.Disconnected, network.State);
+            Assert.AreEqual(1, transport.ConnectCount);
+        }
+
+        private sealed class PendingHandshake : INetworkConnectionHandshake
+        {
+            internal readonly TaskCompletionSource<bool> Entry = new();
+            internal CancellationToken Token;
+
+            public bool IsControlFrame(byte[] frame) => false;
+
+            public Task ExecuteAsync(INetworkTransport transport, CancellationToken cancellationToken)
+            {
+                Token = cancellationToken;
+                return Entry.Task;
+            }
+        }
+
+        [Test]
         public void RequestAsync_DoesNotSendCancelledRequestsAndCancelsPendingSendsOnStop()
         {
             MessageSerializer serializer = new();
