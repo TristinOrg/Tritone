@@ -49,7 +49,7 @@ namespace Tritone.Settings
                 for (int i = 0, cnt = data.Entries.Length; i < cnt; i++)
                 {
                     var entry = data.Entries[i];
-                    if (!string.IsNullOrEmpty(entry.Key))
+                    if (entry != null && !string.IsNullOrWhiteSpace(entry.Key))
                         mValues[entry.Key] = entry.Value ?? string.Empty;
                 }
             }
@@ -75,7 +75,8 @@ namespace Tritone.Settings
         public float GetFloat(string key, float fallback = 0.0f)
         {
             return mValues.TryGetValue(ValidateKey(key), out var value) &&
-                   float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var result)
+                   float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var result) &&
+                   !float.IsNaN(result) && !float.IsInfinity(result)
                 ? result
                 : fallback;
         }

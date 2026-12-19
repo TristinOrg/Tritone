@@ -13,6 +13,17 @@ namespace Tritone.Tests
     /// </summary>
     public sealed class SettingsTests
     {
+        [Test]
+        public void GetFloat_RejectsNonFiniteValuesFromStringSettings()
+        {
+            SettingsModule settings = new();
+            settings.SetString("Quality", "NaN");
+            settings.SetString("Volume", "Infinity");
+
+            Assert.AreEqual(3.0f, settings.GetFloat("Quality", 3.0f));
+            Assert.AreEqual(0.5f, settings.GetFloat("Volume", 0.5f));
+        }
+
         /// <summary>
         /// Verifies settings persist automatically and reload with their original types.
         /// </summary>
