@@ -9,9 +9,9 @@ namespace Tritone.Dispatching
     internal sealed class MainThreadDispatchScope : IMainThreadDispatchScope
     {
         /// <summary>
-        /// Stores pending callback identifiers behind the scope synchronization lock.
+        /// Owns callback references until cancellation or dispatch, even if the queue has a backlog.
         /// </summary>
-        private readonly HashSet<long> mPending = new();
+        private readonly Dictionary<long, Action> mPending = new();
 
         /// <summary>
         /// Synchronizes posting, cancellation, execution, and disposal across threads.
@@ -61,7 +61,7 @@ namespace Tritone.Dispatching
             if (!handle.IsValid)
                 return false;
             lock (mLock)
-                return mPending.Contains(handle.Id);
+                return mPending.ContainsKey(handle.Id);
         }
 
         /// <inheritdoc />
@@ -87,9 +87,9 @@ namespace Tritone.Dispatching
         /// Registers one identifier before its queue entry becomes visible to the application thread.
         /// </summary>
         /// <param name="id">The unique scheduler identifier.</param>
-        internal void Register(long id)
+        internal void Register(long id, Action callback)
         {
-            mPending.Add(id);
+            mPending.Add(id, callback);
         }
 
         /// <summary>
@@ -97,10 +97,10 @@ namespace Tritone.Dispatching
         /// </summary>
         /// <param name="id">The queued callback identifier.</param>
         /// <returns>True when the callback remained pending and may execute.</returns>
-        internal bool TryClaim(long id)
+        internal bool TryClaim(long id, out Action callback)
         {
             lock (mLock)
-                return mDispatcher != null && mPending.Remove(id);
+                return mPending.Remove(id, out callback);
         }
     }
 }

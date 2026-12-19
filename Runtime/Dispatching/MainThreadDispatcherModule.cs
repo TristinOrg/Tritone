@@ -78,11 +78,11 @@ namespace Tritone.Dispatching
             var remaining = mMaxCallbacksPerUpdate;
             while (remaining > 0 && mQueue.TryDequeue(out var entry))
             {
-                if (!entry.Owner.TryClaim(entry.Id))
+                if (!entry.Owner.TryClaim(entry.Id, out var callback))
                     continue;
                 try
                 {
-                    entry.Callback.Invoke();
+                    callback.Invoke();
                 }
                 catch (Exception exception)
                 {
@@ -105,12 +105,11 @@ namespace Tritone.Dispatching
         protected override void OnStop()
         {
             lock (mLifecycleLock)
-            {
                 mStopped = true;
-                while (mQueue.TryDequeue(out _))
-                {
-                }
-            }
+
+            // Posting takes the scope lock first. Drain without holding the lifecycle lock.
+            while (mQueue.TryDequeue(out var entry))
+                entry.Owner.TryClaim(entry.Id, out _);
         }
 
         /// <summary>
@@ -128,8 +127,8 @@ namespace Tritone.Dispatching
                 var id = mNextId;
                 if (id <= 0)
                     throw new InvalidOperationException("Main-thread dispatch identifiers are exhausted.");
-                owner.Register(id);
-                mQueue.Enqueue(new DispatchEntry(id, callback, owner));
+                owner.Register(id, callback);
+                mQueue.Enqueue(new DispatchEntry(id, owner));
                 return new DispatchHandle(id);
             }
         }

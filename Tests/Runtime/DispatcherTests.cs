@@ -12,6 +12,22 @@ namespace Tritone.Tests
     /// </summary>
     public sealed class DispatcherTests
     {
+        [Test]
+        public void Stop_ClearsPendingHandlesInExternalScopes()
+        {
+            using var application = new GameApplicationBuilder().UseMainThreadDispatcher().Build();
+            application.Start();
+            using var scope = application.Services.GetRequired<IMainThreadDispatcherService>().CreateScope();
+            var pending = scope.Post(IncrementCallbackCount);
+
+            application.Stop();
+
+            Assert.IsFalse(scope.IsPending(pending));
+            Assert.IsFalse(scope.Cancel(pending));
+            Assert.Throws<ObjectDisposedException>(() => scope.Post(IncrementCallbackCount));
+            Assert.AreEqual(0, mCallbackCount);
+        }
+
         /// <summary>
         /// Stores the scope used by the worker-thread test method group.
         /// </summary>
