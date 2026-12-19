@@ -64,17 +64,7 @@ namespace Tritone.Tests
             using var source                       = new CancellationTokenSource();
             source.Cancel();
 
-            var cancelled = false;
-            try
-            {
-                service.UpdateCatalogsAsync(source.Token).GetAwaiter().GetResult();
-            }
-            catch (OperationCanceledException)
-            {
-                cancelled = true;
-            }
-
-            Assert.IsTrue(cancelled);
+            Assert.IsTrue(service.UpdateCatalogsAsync(source.Token).IsCanceled);
             Assert.AreEqual(0, backend.CheckCount);
         }
 

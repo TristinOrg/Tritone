@@ -56,17 +56,8 @@ namespace Tritone.Tests
             FakeAddressablesDownloadBackend backend = new(1);
             using var application                   = CreateApplication(backend);
             var service                             = application.Services.GetRequired<IAddressablesDownloadService>();
-            var rejected                            = false;
-            try
-            {
-                service.DownloadAsync(" ").GetAwaiter().GetResult();
-            }
-            catch (ArgumentException)
-            {
-                rejected = true;
-            }
 
-            Assert.IsTrue(rejected);
+            Assert.Throws<ArgumentException>(() => service.DownloadAsync(" ").GetAwaiter().GetResult());
             Assert.AreEqual(0, backend.SizeCheckCount);
         }
 
