@@ -21,9 +21,9 @@ namespace Tritone.Tests
         [Test]
         public void Rent_Return_ReusesPlainObject()
         {
-            var application = CreateApplication(out var consumer);
-            var first       = consumer.RentData();
-            first.Value     = 42;
+            using var application = CreateApplication(out var consumer);
+            var first = consumer.RentData();
+            first.Value = 42;
 
             Assert.AreEqual(1, first.SpawnCount);
             var returned = first;
@@ -34,7 +34,6 @@ namespace Tritone.Tests
             var second = consumer.RentData();
             Assert.AreSame(returned, second);
             Assert.AreEqual(2, second.SpawnCount);
-            application.Stop();
         }
 
         /// <summary>
@@ -44,27 +43,31 @@ namespace Tritone.Tests
         public void Spawn_Despawn_ReusesComponentPrefab()
         {
             GameObject prefabObject = new("PoolTestPrefab");
-            prefabObject.SetActive(false);
-            var prefab      = prefabObject.AddComponent<PoolTestComponent>();
-            var application = CreateApplication(out var consumer);
+            try
+            {
+                prefabObject.SetActive(false);
+                var prefab = prefabObject.AddComponent<PoolTestComponent>();
+                using var application = CreateApplication(out var consumer);
 
-            var first = consumer.SpawnComponent(prefab);
-            Assert.AreNotSame(prefab, first);
-            Assert.IsTrue(first.gameObject.activeSelf);
-            Assert.AreEqual(1, first.SpawnCount);
+                var first = consumer.SpawnComponent(prefab);
+                Assert.AreNotSame(prefab, first);
+                Assert.IsTrue(first.gameObject.activeSelf);
+                Assert.AreEqual(1, first.SpawnCount);
 
-            var returned = first;
-            Assert.IsTrue(consumer.DespawnComponent(ref first));
-            Assert.IsNull(first);
-            Assert.IsFalse(returned.gameObject.activeSelf);
-            Assert.AreEqual(1, returned.DespawnCount);
+                var returned = first;
+                Assert.IsTrue(consumer.DespawnComponent(ref first));
+                Assert.IsNull(first);
+                Assert.IsFalse(returned.gameObject.activeSelf);
+                Assert.AreEqual(1, returned.DespawnCount);
 
-            var second = consumer.SpawnComponent(prefab);
-            Assert.AreSame(returned, second);
-            Assert.AreEqual(2, second.SpawnCount);
-
-            application.Stop();
-            Object.DestroyImmediate(prefabObject);
+                var second = consumer.SpawnComponent(prefab);
+                Assert.AreSame(returned, second);
+                Assert.AreEqual(2, second.SpawnCount);
+            }
+            finally
+            {
+                Object.DestroyImmediate(prefabObject);
+            }
         }
 
         /// <summary>
@@ -73,8 +76,8 @@ namespace Tritone.Tests
         [Test]
         public void Stop_AutomaticallyReturnsOwnedObjects()
         {
-            var application = CreateApplication(out var consumer);
-            var data        = consumer.RentData();
+            using var application = CreateApplication(out var consumer);
+            var data = consumer.RentData();
 
             application.Stop();
 
@@ -90,7 +93,6 @@ namespace Tritone.Tests
             GameObject bootstrapObject = new("PoolTestBootstrap");
             bootstrapObject.SetActive(false);
             var bootstrap = bootstrapObject.AddComponent<PoolTestBootstrap>();
-            bootstrap.StartForTest();
 
             GameObject prefabObject = new("PoolTestUIPrefab");
             prefabObject.SetActive(false);
@@ -101,21 +103,27 @@ namespace Tritone.Tests
             elementObject.AddComponent<PoolTestView>();
             var element = elementObject.AddComponent<PoolTestElement>();
 
-            var first = element.SpawnForTest(prefab);
-            Assert.IsTrue(first.gameObject.activeSelf);
+            try
+            {
+                bootstrap.StartForTest();
+                var first = element.SpawnForTest(prefab);
+                Assert.IsTrue(first.gameObject.activeSelf);
 
-            element.DisableForTest();
-            Assert.IsFalse(first.gameObject.activeSelf);
-            Assert.AreEqual(1, first.DespawnCount);
+                element.DisableForTest();
+                Assert.IsFalse(first.gameObject.activeSelf);
+                Assert.AreEqual(1, first.DespawnCount);
 
-            var second = element.SpawnForTest(prefab);
-            Assert.AreSame(first, second);
-            element.DisableForTest();
-
-            bootstrap.StopForTest();
-            Object.DestroyImmediate(elementObject);
-            Object.DestroyImmediate(prefabObject);
-            Object.DestroyImmediate(bootstrapObject);
+                var second = element.SpawnForTest(prefab);
+                Assert.AreSame(first, second);
+                element.DisableForTest();
+            }
+            finally
+            {
+                bootstrap.StopForTest();
+                Object.DestroyImmediate(elementObject);
+                Object.DestroyImmediate(prefabObject);
+                Object.DestroyImmediate(bootstrapObject);
+            }
         }
 
         [Test]
