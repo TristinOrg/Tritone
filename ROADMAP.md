@@ -4,16 +4,25 @@ This document is the shared source of truth for ongoing development. Keep it in
 the repository so that a new Codex task, on any computer, can recover the
 current direction without relying on chat history.
 
-- Last reviewed: 2026-10-29
+- Last reviewed: 2026-12-19
 - Current release: `v0.2.0`
-- Current development target: None selected
+- Current development target: v0.3.0 - Feature Playground integration
 
 ## Current focus
 
-The `v0.2.0` release has been published. No later milestone is committed yet.
-The next session should select one candidate from **Later candidates**, define
-its scope and acceptance criteria, and record the chosen development target
-before implementation begins.
+Prepare the Feature Playground for import into an existing Unity project.
+Keep package metadata at the published version until release approval.
+
+## v0.3.0 - Feature Playground integration
+
+- [ ] Preserve host scene order and enabled flags. Register the Hub first among
+  samples and keep repeated registration stable.
+- [ ] Isolate sample bundle output from host content. Verify the builder, local
+  HTTP service and Bundle Desk use the same sample directory.
+- [ ] Recover missing or truncated provider outputs on Play. Check settings for
+  the active target and reuse intact builds without rewriting them.
+- [ ] Validate a fresh sample import, run EditMode and PlayMode tests and
+  document the behavior in English, Chinese and Japanese.
 
 ## v0.2.0 release verification
 
