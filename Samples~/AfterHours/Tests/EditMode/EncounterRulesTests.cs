@@ -72,5 +72,18 @@ namespace AfterHours.Tests
             Assert.AreEqual(2, ally.StunTurns);
             Assert.AreEqual(0, enemy.StunTurns);
         }
+
+        [Test]
+        public void HighDamageIsCappedAtTheRemainingHealth()
+        {
+            var actor = new EncounterActor(1, "Morrow", false, 10, 0, 3, 0, 2);
+            var target = new EncounterActor(2, "Platform Echo", true, 20, 0, 3, 0, 1);
+            var state = new EncounterState(new[] { actor, target });
+            var rules = new EncounterRules(new[] { new EncounterSkill("strike", 0, int.MaxValue) });
+
+            Assert.IsTrue(rules.TryUseSkill(state, 1, 2, "strike", out var result));
+            Assert.AreEqual(20, result.Damage);
+            Assert.IsTrue(state.PartyWon);
+        }
     }
 }

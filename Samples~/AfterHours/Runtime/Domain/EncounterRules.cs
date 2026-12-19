@@ -42,7 +42,8 @@ namespace AfterHours.Domain
                 return false;
 
             actor.SpendFocus(skill.FocusCost);
-            int damage = target.TakeDamage(Math.Max(1, skill.Power + actor.Attack - target.Defense));
+            long power = (long)skill.Power + actor.Attack - target.Defense;
+            int damage = target.TakeDamage((int)Math.Min(target.Health, Math.Max(1L, power)));
             if (skill.StunTurns > 0 && target.IsAlive)
                 target.StunTurns = Math.Max(target.StunTurns, skill.StunTurns);
 
