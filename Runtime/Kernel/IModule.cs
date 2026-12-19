@@ -17,7 +17,8 @@ namespace Tritone.Kernel
         void Start();
 
         /// <summary>
-        /// Stops the module and releases all resources owned by it.
+        /// Releases all resources after successful configuration, including
+        /// startup rollback when Start failed or was never reached.
         /// </summary>
         void Stop();
     }

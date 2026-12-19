@@ -9,6 +9,29 @@ namespace Tritone.Kernel.Tests
     /// </summary>
     public sealed class GameApplicationTests
     {
+        [Test]
+        public void Start_StopsAllConfiguredModulesOnStartupFailure()
+        {
+            List<string> events = new();
+            using var application = new GameApplicationBuilder()
+                .AddModule(new FailingStartModule(events))
+                .AddModule(new RecordingModule("Later", events))
+                .Build();
+
+            Assert.Throws<InvalidOperationException>(application.Start);
+            CollectionAssert.AreEqual(new[] { "Later.Configure", "Later.Stop", "Failing.Stop" }, events);
+            Assert.AreEqual(EApplicationState.Faulted, application.State);
+        }
+
+        private sealed class FailingStartModule : ModuleBase
+        {
+            private readonly List<string> mEvents;
+
+            internal FailingStartModule(List<string> events) => mEvents = events;
+            protected override void OnStart() => throw new InvalidOperationException("Expected startup failure.");
+            protected override void OnStop() => mEvents.Add("Failing.Stop");
+        }
+
         /// <summary>
         /// Verifies dependency-ordered startup and reverse-ordered shutdown.
         /// </summary>

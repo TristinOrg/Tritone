@@ -75,9 +75,9 @@ namespace Tritone.Kernel
         private readonly IModuleLoggerFactory mLoggerFactory;
 
         /// <summary>
-        /// Tracks the number of modules that started successfully.
+        /// Tracks the number of modules that finished configuration.
         /// </summary>
-        private int mStartedModuleCount;
+        private int mConfiguredModuleCount;
 
         /// <summary>
         /// Stores the currently active scene module.
@@ -207,14 +207,13 @@ namespace Tritone.Kernel
                     var context       = CreateModuleContext();
                     mModuleContexts[i] = context;
                     mModules[i].Module.Configure(context);
+                    mConfiguredModuleCount++;
                 }
 
                 mServices.Seal();
                 for (int i = 0, cnt = mModules.Length; i < cnt; i++)
-                {
                     mModules[i].Module.Start();
-                    mStartedModuleCount++;
-                }
+
                 State = EApplicationState.Running;
                 if (mInitialSceneModuleType != null)
                     SwitchModule(mInitialSceneModuleType);
@@ -222,7 +221,7 @@ namespace Tritone.Kernel
             catch (Exception startupException)
             {
                 State = EApplicationState.Faulted;
-                var shutdownException       = StopStartedModules();
+                var shutdownException       = StopConfiguredModules();
                 var infrastructureException = DisposeInfrastructure();
                 if (shutdownException != null || infrastructureException != null)
                 {
@@ -456,7 +455,7 @@ namespace Tritone.Kernel
         }
 
         /// <summary>
-        /// Stops every started module in reverse startup order.
+        /// Stops every configured module in reverse dependency order.
         /// </summary>
         public void Stop()
         {
@@ -481,7 +480,7 @@ namespace Tritone.Kernel
             {
                 sceneException = exception;
             }
-            var shutdownException       = StopStartedModules();
+            var shutdownException       = StopConfiguredModules();
             var infrastructureException = DisposeInfrastructure();
             State = EApplicationState.Stopped;
             if (sceneException != null)
@@ -510,13 +509,13 @@ namespace Tritone.Kernel
         }
 
         /// <summary>
-        /// Stops only modules that completed startup and collects cleanup failures.
+        /// Stops all modules that completed configuration and collects cleanup failures.
         /// </summary>
         /// <returns>An aggregate cleanup exception when any module failed; otherwise, null.</returns>
-        private AggregateException StopStartedModules()
+        private AggregateException StopConfiguredModules()
         {
             List<Exception> errors = null;
-            for (var i = mStartedModuleCount - 1; i >= 0; i--)
+            for (var i = mConfiguredModuleCount - 1; i >= 0; i--)
             {
                 try
                 {
@@ -528,7 +527,7 @@ namespace Tritone.Kernel
                     errors.Add(exception);
                 }
             }
-            mStartedModuleCount = 0;
+            mConfiguredModuleCount = 0;
 
             for (int i = mModuleContexts.Length - 1; i >= 0; i--)
             {
