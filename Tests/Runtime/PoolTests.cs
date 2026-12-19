@@ -118,6 +118,21 @@ namespace Tritone.Tests
         }
 
         [Test]
+        public void Rentals_RejectWrongOwnerAndPoolCategory()
+        {
+            using var app = CreateApplication(out _);
+            var service = app.Services.GetRequired<IPoolService>();
+            using var owner = service.CreateScope();
+            using var other = service.CreateScope();
+            var data = owner.Rent<PoolTestData>();
+            Assert.IsFalse(other.Return(data));
+            Assert.IsFalse(owner.Despawn(data));
+            Assert.IsTrue(owner.Return(data));
+            Assert.IsFalse(owner.Return(data));
+            Assert.AreEqual(1, data.DespawnCount);
+        }
+
+        [Test]
         public void Spawn_ClonesTheSpecifiedComponentWhenMultipleComponentsShareAType()
         {
             GameObject root = new("PoolTestPrefab");

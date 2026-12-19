@@ -15,23 +15,15 @@ namespace Tritone.Unity.Pooling
         // Maps plain object types to their lazy pools.
         private readonly Dictionary<Type, IObjectPool> mObjectPools = new();
 
-        // Maps active plain objects to their source pools.
-        private readonly Dictionary<object, IObjectPool> mActiveObjectPools = new(ReferenceComparer.Instance);
-
-        // Maps active plain objects to their ownership scopes.
-        private readonly Dictionary<object, PoolScope> mActiveObjectOwners = new(ReferenceComparer.Instance);
+        // Keep each active rental and its owner together under a single identity key.
+        private readonly Dictionary<object, (IObjectPool Pool, PoolScope Owner)> mActiveObjects =
+            new(ReferenceComparer.Instance);
 
         // Maps prefab instance IDs to their lazy pools.
         private readonly Dictionary<int, PrefabPool> mPrefabPools = new();
 
-        // Maps active Unity values to their instance records.
-        private readonly Dictionary<object, PooledPrefabInstance> mActivePrefabInstances = new(ReferenceComparer.Instance);
-
-        // Maps active Unity values to their source pools.
-        private readonly Dictionary<object, PrefabPool> mActivePrefabPools = new(ReferenceComparer.Instance);
-
-        // Maps active Unity values to their ownership scopes.
-        private readonly Dictionary<object, PoolScope> mActivePrefabOwners = new(ReferenceComparer.Instance);
+        private readonly Dictionary<object, (PrefabPool Pool, PoolScope Owner, PooledPrefabInstance Instance)> mActivePrefabs =
+            new(ReferenceComparer.Instance);
 
         // Stores initial storage reserved by every lazy pool.
         private readonly int mDefaultCapacity;
@@ -93,8 +85,7 @@ namespace Tritone.Unity.Pooling
             }
 
             var instance = (T)pool.Rent();
-            mActiveObjectPools.Add(instance, pool);
-            mActiveObjectOwners.Add(instance, owner);
+            mActiveObjects.Add(instance, (pool, owner));
             owner.Track(instance);
             return instance;
         }
@@ -105,15 +96,13 @@ namespace Tritone.Unity.Pooling
         internal bool Return(PoolScope owner, object instance)
         {
             if (instance == null ||
-                !mActiveObjectOwners.TryGetValue(instance, out var activeOwner) ||
-                !ReferenceEquals(owner, activeOwner))
+                !mActiveObjects.TryGetValue(instance, out var rental) ||
+                !ReferenceEquals(owner, rental.Owner))
                 return false;
 
-            var pool = mActiveObjectPools[instance];
             owner.Untrack(instance);
-            mActiveObjectOwners.Remove(instance);
-            mActiveObjectPools.Remove(instance);
-            pool.Return(instance);
+            mActiveObjects.Remove(instance);
+            rental.Pool.Return(instance);
             return true;
         }
 
@@ -143,9 +132,7 @@ namespace Tritone.Unity.Pooling
 
             var pooledInstance = pool.Spawn(parent as Transform);
             var instance       = (T)pooledInstance.Value;
-            mActivePrefabInstances.Add(instance, pooledInstance);
-            mActivePrefabPools.Add(instance, pool);
-            mActivePrefabOwners.Add(instance, owner);
+            mActivePrefabs.Add(instance, (pool, owner, pooledInstance));
             owner.Track(instance);
             return instance;
         }
@@ -156,18 +143,14 @@ namespace Tritone.Unity.Pooling
         internal bool Despawn(PoolScope owner, object instance)
         {
             if (instance == null ||
-                !mActivePrefabOwners.TryGetValue(instance, out var activeOwner) ||
-                !ReferenceEquals(owner, activeOwner))
+                !mActivePrefabs.TryGetValue(instance, out var rental) ||
+                !ReferenceEquals(owner, rental.Owner))
                 return false;
 
-            var pooledInstance = mActivePrefabInstances[instance];
-            var pool           = mActivePrefabPools[instance];
             owner.Untrack(instance);
-            mActivePrefabOwners.Remove(instance);
-            mActivePrefabInstances.Remove(instance);
-            mActivePrefabPools.Remove(instance);
-            if (pooledInstance.GameObject != null)
-                pool.Despawn(pooledInstance);
+            mActivePrefabs.Remove(instance);
+            if (rental.Instance.GameObject != null)
+                rental.Pool.Despawn(rental.Instance);
             return true;
         }
 
@@ -176,18 +159,8 @@ namespace Tritone.Unity.Pooling
         /// </summary>
         internal void ReturnOwned(PoolScope owner, object instance)
         {
-            if (mActivePrefabOwners.ContainsKey(instance))
-            {
-                Despawn(owner, instance);
-                return;
-            }
-            if (mActiveObjectOwners.ContainsKey(instance))
-            {
-                Return(owner, instance);
-                return;
-            }
-
-            owner.Untrack(instance);
+            if (!Return(owner, instance) && !Despawn(owner, instance))
+                owner.Untrack(instance);
         }
 
         /// <summary>
@@ -197,9 +170,9 @@ namespace Tritone.Unity.Pooling
         {
             mStopped = true;
 
-            foreach (var pair in mActivePrefabInstances)
+            foreach (var rental in mActivePrefabs.Values)
             {
-                var instance = pair.Value;
+                var instance = rental.Instance;
                 if (instance.GameObject == null)
                     continue;
                 for (int i = 0, cnt = instance.Callbacks.Length; i < cnt; i++)
@@ -208,7 +181,7 @@ namespace Tritone.Unity.Pooling
             }
             foreach (var pair in mPrefabPools)
                 pair.Value.Clear();
-            foreach (var pair in mActiveObjectPools)
+            foreach (var pair in mActiveObjects)
             {
                 if (pair.Key is IPoolable poolable)
                     poolable.OnDespawn();
@@ -216,12 +189,9 @@ namespace Tritone.Unity.Pooling
             foreach (var pair in mObjectPools)
                 pair.Value.Clear();
 
-            mActivePrefabInstances.Clear();
-            mActivePrefabPools.Clear();
-            mActivePrefabOwners.Clear();
+            mActivePrefabs.Clear();
             mPrefabPools.Clear();
-            mActiveObjectPools.Clear();
-            mActiveObjectOwners.Clear();
+            mActiveObjects.Clear();
             mObjectPools.Clear();
 
             if (mStorageRoot != null)

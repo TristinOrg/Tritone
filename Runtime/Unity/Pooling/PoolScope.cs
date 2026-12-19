@@ -70,10 +70,9 @@ namespace Tritone.Unity.Pooling
         /// </summary>
         internal void Track(object instance)
         {
-            if (mIndices.ContainsKey(instance))
+            if (!mIndices.TryAdd(instance, mInstances.Count))
                 throw new InvalidOperationException("The object is already tracked by this pool scope.");
 
-            mIndices.Add(instance, mInstances.Count);
             mInstances.Add(instance);
         }
 
