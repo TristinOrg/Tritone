@@ -43,7 +43,7 @@ namespace Tritone.Networking
         private readonly Queue<byte[]> mReceived = new();
 
         // Stores callbacks grouped by their exact message type.
-        private readonly Dictionary<Type, List<NetworkBinding>> mBindings = new();
+        private readonly Dictionary<Type, NetworkBinding> mBindings = new();
 
         // Stores pending request continuations by request identifier.
         private readonly Dictionary<int, PendingRequest> mRequests = new();
@@ -229,21 +229,28 @@ namespace Tritone.Networking
 
         internal void Add(NetworkBinding binding)
         {
-            if (!mBindings.TryGetValue(binding.MessageType, out var bindings))
+            if (mBindings.TryGetValue(binding.MessageType, out var head))
             {
-                bindings = new List<NetworkBinding>();
-                mBindings.Add(binding.MessageType, bindings);
+                binding.Next = head;
+                head.Previous = binding;
             }
-            bindings.Add(binding);
+            mBindings[binding.MessageType] = binding;
         }
 
         internal void Remove(NetworkBinding binding)
         {
-            if (!mBindings.TryGetValue(binding.MessageType, out var bindings))
-                return;
-            bindings.Remove(binding);
-            if (bindings.Count == 0)
+            if (binding.Previous != null)
+                binding.Previous.Next = binding.Next;
+            else if (binding.Next == null)
                 mBindings.Remove(binding.MessageType);
+            else if (mBindings.ContainsKey(binding.MessageType))
+                mBindings[binding.MessageType] = binding.Next;
+
+            if (binding.Next != null)
+                binding.Next.Previous = binding.Previous;
+            // Keep Next intact so an in-progress dispatch can continue past a removed node.
+            binding.Callback = null;
+            binding.Previous = null;
         }
 
         private void OnReceived(byte[] frame)
@@ -269,10 +276,12 @@ namespace Tritone.Networking
                 request.Complete(message);
                 return;
             }
-            if (!mBindings.TryGetValue(message.GetType(), out var bindings))
-                return;
-            for (int i = bindings.Count - 1; i >= 0; i--)
-                bindings[i].Invoke(message);
+            mBindings.TryGetValue(message.GetType(), out var binding);
+            while (binding != null)
+            {
+                binding.Callback?.Invoke(message);
+                binding = binding.Next;
+            }
         }
 
         private void NotifyState()
@@ -449,9 +458,7 @@ namespace Tritone.Networking
         internal Type MessageType;
         internal Action<object> Callback;
 
-        internal void Invoke(object message)
-        {
-            Callback.Invoke(message);
-        }
+        internal NetworkBinding Previous;
+        internal NetworkBinding Next;
     }
 }

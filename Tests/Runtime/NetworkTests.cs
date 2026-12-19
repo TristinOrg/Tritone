@@ -15,6 +15,34 @@ namespace Tritone.Tests
     public sealed class NetworkTests
     {
         [Test]
+        public void Dispatch_AllowsScopesToUnbindWhileDeliveringAMessage()
+        {
+            MessageSerializer serializer = new();
+            serializer.Register(1, new PingCodec());
+            TestTransport transport = new();
+            using var application = new GameApplicationBuilder().UseNetwork(serializer, transport).Build();
+            application.Start();
+            var service = application.Services.GetRequired<INetworkService>();
+            using var first = service.CreateScope();
+            using var second = service.CreateScope();
+            using var third = service.CreateScope();
+            List<int> received = new();
+            first.Bind<Ping>(_ => received.Add(1));
+            second.Bind<Ping>(_ => received.Add(2));
+            third.Bind<Ping>(_ =>
+            {
+                received.Add(3);
+                second.Dispose();
+                third.Dispose();
+            });
+
+            transport.Push(serializer.Serialize(new Ping()));
+            application.Update(default);
+
+            CollectionAssert.AreEqual(new[] { 3, 1 }, received);
+        }
+
+        [Test]
         public void SessionOptions_RejectNonFiniteDurationsAndBackoff()
         {
             NetworkSessionOptions options = new();
