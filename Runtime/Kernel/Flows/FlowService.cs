@@ -198,7 +198,6 @@ namespace Tritone.Flows
         {
             cancellationToken.ThrowIfCancellationRequested();
             var previous     = mActiveFlow;
-            var previousType = mActiveFlowType;
             var previousExited = false;
             IFlow target       = null;
             try
@@ -217,10 +216,6 @@ namespace Tritone.Flows
                         "returned an invalid instance.");
 
                 await target.EnterAsync(cancellationToken).ConfigureAwait(false);
-                mActiveFlow     = target;
-                mActiveFlowType = registration.FlowType;
-                previous?.Dispose();
-                return target;
             }
             catch (Exception transitionException)
             {
@@ -274,6 +269,12 @@ namespace Tritone.Flows
                         cleanupException);
                 throw;
             }
+
+            // The transition is committed. A cleanup failure must not roll it back.
+            mActiveFlow     = target;
+            mActiveFlowType = registration.FlowType;
+            previous?.Dispose();
+            return target;
         }
 
         /// <summary>

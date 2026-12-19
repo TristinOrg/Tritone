@@ -12,6 +12,36 @@ namespace Tritone.Kernel.Tests
     /// </summary>
     public sealed class FlowTests
     {
+        [Test]
+        public void SwitchAsync_DisposalFailureDoesNotRollBackAnEnteredFlow()
+        {
+            List<string> events = new();
+            using var application = new GameApplicationBuilder()
+                .AddFlow(() => new DisposalFailureFlow(events))
+                .AddFlow(() => new SecondFlow(events))
+                .Build();
+            application.Start();
+            var flows = application.Services.GetRequired<IFlowService>();
+            flows.SwitchAsync<DisposalFailureFlow>().GetAwaiter().GetResult();
+
+            Assert.Throws<InvalidOperationException>(() => flows.SwitchAsync<SecondFlow>().GetAwaiter().GetResult());
+            Assert.AreEqual(typeof(SecondFlow), flows.ActiveFlowType);
+            application.Update(default);
+            CollectionAssert.AreEqual(new[] { "First.Enter", "First.Exit", "Second.Enter",
+                                              "First.Dispose", "Second.Update" }, events);
+        }
+
+        private sealed class DisposalFailureFlow : RecordingFlow
+        {
+            internal DisposalFailureFlow(List<string> events) : base("First", events) { }
+
+            public override void Dispose()
+            {
+                base.Dispose();
+                throw new InvalidOperationException("Expected disposal failure.");
+            }
+        }
+
         /// <summary>
         /// Verifies lazy flow creation and deterministic application shutdown.
         /// </summary>
@@ -255,7 +285,7 @@ namespace Tritone.Kernel.Tests
             }
 
             /// <inheritdoc />
-            public void Dispose()
+            public virtual void Dispose()
             {
                 mEvents.Add($"{mName}.Dispose");
             }
