@@ -220,9 +220,10 @@ namespace Tritone.Kernel
             }
             catch (Exception startupException)
             {
-                State = EApplicationState.Faulted;
+                State = EApplicationState.Stopping;
                 var shutdownException       = StopConfiguredModules();
                 var infrastructureException = DisposeInfrastructure();
+                State = EApplicationState.Faulted;
                 if (shutdownException != null || infrastructureException != null)
                 {
                     var errors = new List<Exception> { startupException };
@@ -254,11 +255,15 @@ namespace Tritone.Kernel
                     mScenePreUpdateSystem.PreUpdate(in time);
                     scenePreUpdated = true;
                 }
+                if (State != EApplicationState.Running)
+                    return;
                 mPreUpdateSystems[i].PreUpdate(in time);
             }
             if (!scenePreUpdated)
                 mScenePreUpdateSystem?.PreUpdate(in time);
 
+            if (State != EApplicationState.Running)
+                return;
             mFlowService.Update(in time);
             mEntityService.Update(in time);
 
@@ -270,6 +275,8 @@ namespace Tritone.Kernel
                     mSceneUpdateSystem.Update(in time);
                     sceneUpdated = true;
                 }
+                if (State != EApplicationState.Running)
+                    return;
                 mUpdateSystems[i].Update(in time);
             }
             if (!sceneUpdated)
@@ -293,6 +300,8 @@ namespace Tritone.Kernel
                     mSceneLateUpdateSystem.LateUpdate(in time);
                     sceneUpdated = true;
                 }
+                if (State != EApplicationState.Running)
+                    return;
                 mLateUpdateSystems[i].LateUpdate(in time);
             }
             if (!sceneUpdated)
@@ -316,6 +325,8 @@ namespace Tritone.Kernel
                     mSceneFixedUpdateSystem.FixedUpdate(in time);
                     sceneUpdated = true;
                 }
+                if (State != EApplicationState.Running)
+                    return;
                 mFixedUpdateSystems[i].FixedUpdate(in time);
             }
             if (!sceneUpdated)
@@ -459,14 +470,14 @@ namespace Tritone.Kernel
         /// </summary>
         public void Stop()
         {
-            if (State == EApplicationState.Stopped)
+            if (State == EApplicationState.Stopped || State == EApplicationState.Stopping)
                 return;
-            if (State == EApplicationState.Created)
+            if (State == EApplicationState.Starting)
+                throw new InvalidOperationException("Cannot stop while application startup is in progress.");
+            if (State == EApplicationState.Faulted)
             {
+                // Startup rollback has already released modules and infrastructure.
                 State = EApplicationState.Stopped;
-                var createdInfrastructureException = DisposeInfrastructure();
-                if (createdInfrastructureException != null)
-                    throw createdInfrastructureException;
                 return;
             }
 

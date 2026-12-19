@@ -10,6 +10,37 @@ namespace Tritone.Kernel.Tests
     public sealed class GameApplicationTests
     {
         [Test]
+        public void Stop_FromUpdateEndsDispatchAndIgnoresRecursiveShutdown()
+        {
+            List<string> events = new();
+            using var application = new GameApplicationBuilder()
+                .AddModule(new StoppingModule(events))
+                .AddModule(new HighOrderUpdateModule(events))
+                .Build();
+            application.Start();
+
+            application.Update(default);
+            CollectionAssert.AreEqual(new[] { "Stop" }, events);
+            Assert.AreEqual(EApplicationState.Stopped, application.State);
+        }
+
+        private sealed class StoppingModule : ModuleBase, IUpdateSystem
+        {
+            private readonly List<string> mEvents;
+
+            internal StoppingModule(List<string> events) => mEvents = events;
+            public int Order => 0;
+            public void Update(in FrameTime time) => Context.Services.GetRequired<GameApplication>().Stop();
+
+            protected override void OnStop()
+            {
+                mEvents.Add("Stop");
+                if (mEvents.Count == 1)
+                    Context.Services.GetRequired<GameApplication>().Stop();
+            }
+        }
+
+        [Test]
         public void Start_StopsAllConfiguredModulesOnStartupFailure()
         {
             List<string> events = new();
