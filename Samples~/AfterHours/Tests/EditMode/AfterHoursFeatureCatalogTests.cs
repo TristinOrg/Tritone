@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using AfterHours.Editor;
+using AfterHours.Models;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -14,6 +15,24 @@ namespace AfterHours.Tests
     /// <summary>Verifies the sample catalog, scene registration, and scene bootstraps.</summary>
     public sealed class AfterHoursFeatureCatalogTests
     {
+        [Test]
+        public void FeatureScenesResolveByTheirBootstrapNameAndTheirFeatureId()
+        {
+            var catalog = AfterHoursFeatureCatalog.Load();
+            foreach (var feature in catalog.Features)
+            {
+                if (string.IsNullOrEmpty(feature.ScenePath))
+                    continue;
+
+                var name = Path.GetFileNameWithoutExtension(feature.ScenePath);
+                Assert.That(feature.ActionEn, Is.Not.Empty, name);
+                Assert.That(feature.ActionZh, Is.Not.Empty, name);
+                Assert.That(feature.ActionJa, Is.Not.Empty, name);
+                Assert.That(catalog.Find(name), Is.SameAs(catalog.Find(feature.Id)), name);
+            }
+            Assert.That(catalog.Find(null), Is.Null);
+        }
+
         [Test]
         public void PopupPrefabHasVisibleGeometryAndReceivesClicks()
         {

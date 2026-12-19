@@ -10,8 +10,8 @@ namespace AfterHours.Models
         [Serializable]
         private sealed class Payload { public Feature[] Features; }
 
-        [Serializable]
         /// <summary>Describes one localized scene or editor workflow.</summary>
+        [Serializable]
         public sealed class Feature
         {
             public string Id;
@@ -41,14 +41,32 @@ namespace AfterHours.Models
             public string ActionLabel(string locale) => Localize(locale, ActionEn, ActionZh, ActionJa);
         }
 
-        private readonly Feature[] mFeatures;
-        private AfterHoursFeatureCatalog(Feature[] features) { mFeatures = features; }
-        public IReadOnlyList<Feature> Features => mFeatures;
+        private static AfterHoursFeatureCatalog sRuntimeCatalog;
+        private readonly Dictionary<string, Feature> mIndex = new(StringComparer.Ordinal);
 
-        public Feature Find(string id) => Array.Find(mFeatures, feature => feature.Id == id);
+        private AfterHoursFeatureCatalog(Feature[] features)
+        {
+            Features = Array.AsReadOnly(features);
+            foreach (var feature in features)
+            {
+                mIndex.Add(feature.Id, feature);
+                if (!string.IsNullOrEmpty(feature.ScenePath))
+                    mIndex.TryAdd(System.IO.Path.GetFileNameWithoutExtension(feature.ScenePath), feature);
+            }
+        }
+
+        public IReadOnlyList<Feature> Features { get; }
+
+        public Feature Find(string id)
+        {
+            return id != null && mIndex.TryGetValue(id, out var feature) ? feature : null;
+        }
 
         public static AfterHoursFeatureCatalog Load()
         {
+            if (Application.isPlaying && sRuntimeCatalog != null)
+                return sRuntimeCatalog;
+
             var asset = Resources.Load<TextAsset>("FeatureIndex/feature-index");
             if (asset == null)
             {
@@ -57,15 +75,28 @@ namespace AfterHours.Models
             }
 
             var payload = JsonUtility.FromJson<Payload>(asset.text);
-            return new AfterHoursFeatureCatalog(payload?.Features ?? Array.Empty<Feature>());
+            var catalog = new AfterHoursFeatureCatalog(payload?.Features ?? Array.Empty<Feature>());
+            if (Application.isPlaying)
+                sRuntimeCatalog = catalog;
+            return catalog;
         }
 
         public static string CurrentLocale { get; private set; } = "en-US";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetLocale() => CurrentLocale = "en-US";
+        private static void ResetSession()
+        {
+            sRuntimeCatalog = null;
+            CurrentLocale = "en-US";
+        }
 
         public static void SetLocale(string locale) => CurrentLocale = locale;
+
+        /// <summary>Uses the Hub language for action results and controls in every lab.</summary>
+        public static string Localize(string english, string chinese, string japanese)
+        {
+            return Localize(CurrentLocale, english, chinese, japanese);
+        }
 
         private static string Localize(string locale, string english, string chinese, string japanese)
         {

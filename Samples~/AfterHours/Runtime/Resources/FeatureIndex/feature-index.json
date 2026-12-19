@@ -175,7 +175,10 @@
       "PrerequisiteEn": "Launch Core Services Lab.",
       "PrerequisiteZh": "进入 Core Services Lab。",
       "PrerequisiteJa": "Core Services Lab を開きます。",
-      "ScenePath": "Assets/AfterHours/Scenes/TimerLab.unity"
+      "ScenePath": "Assets/AfterHours/Scenes/TimerLab.unity",
+      "ActionEn": "Run timer",
+      "ActionZh": "运行计时器",
+      "ActionJa": "タイマーを開始"
     },
     {
       "Id": "scene-modules-switching",
@@ -312,7 +315,10 @@
       "PrerequisiteEn": "Launch ECS Lab; all actions are local.",
       "PrerequisiteZh": "进入 ECS Lab；所有操作仅在本地运行。",
       "PrerequisiteJa": "ECS Lab を開きます。すべてローカルで動作します。",
-      "ScenePath": "Assets/AfterHours/Scenes/EcsLab.unity"
+      "ScenePath": "Assets/AfterHours/Scenes/EcsLab.unity",
+      "ActionEn": "Spawn entity",
+      "ActionZh": "生成实体",
+      "ActionJa": "エンティティを追加"
     },
     {
       "Id": "ui-composition-generation",
@@ -329,7 +335,10 @@
       "PrerequisiteEn": "Runtime UI is in the lab; view generation is an Editor command.",
       "PrerequisiteZh": "实验室展示运行时 UI；View 生成需要在 Editor 执行。",
       "PrerequisiteJa": "ラボでは実行時 UI を確認できます。View 生成は Editor コマンドです。",
-      "ScenePath": "Assets/AfterHours/Scenes/UiLab.unity"
+      "ScenePath": "Assets/AfterHours/Scenes/UiLab.unity",
+      "ActionEn": "Open or close window",
+      "ActionZh": "打开或关闭窗口",
+      "ActionJa": "ウィンドウを開閉"
     },
     {
       "Id": "pooling-ownership",
@@ -366,7 +375,10 @@
       "PrerequisiteEn": "Table outputs are checked into the imported sample.",
       "PrerequisiteZh": "导入的 Sample 已包含生成好的表格输出。",
       "PrerequisiteJa": "インポートした Sample に生成済みテーブルが含まれています。",
-      "ScenePath": "Assets/AfterHours/Scenes/DataWorkshop.unity"
+      "ScenePath": "Assets/AfterHours/Scenes/DataWorkshop.unity",
+      "ActionEn": "Load table",
+      "ActionZh": "加载数据表",
+      "ActionJa": "テーブルを読み込む"
     },
     {
       "Id": "resources-provider",
@@ -403,7 +415,10 @@
       "PrerequisiteEn": "Unity starts the local service on Play if Node.js is on PATH.",
       "PrerequisiteZh": "Unity 能在 PATH 中找到 Node.js 时，播放会自动启动本机服务。",
       "PrerequisiteJa": "PATH に Node.js があれば、再生時にローカルサービスが起動します。",
-      "ScenePath": "Assets/AfterHours/Scenes/ContentWorkshop.unity"
+      "ScenePath": "Assets/AfterHours/Scenes/ContentWorkshop.unity",
+      "ActionEn": "Check for updates",
+      "ActionZh": "检查更新",
+      "ActionJa": "更新を確認"
     },
     {
       "Id": "addressables-provider",
@@ -420,7 +435,10 @@
       "PrerequisiteEn": "Unity prepares content on Play.",
       "PrerequisiteZh": "进入播放模式时自动准备资源。",
       "PrerequisiteJa": "再生時にコンテンツを自動生成します。",
-      "ScenePath": "Assets/AfterHours/Scenes/AddressablesDesk.unity"
+      "ScenePath": "Assets/AfterHours/Scenes/AddressablesDesk.unity",
+      "ActionEn": "Load asset",
+      "ActionZh": "加载资源",
+      "ActionJa": "アセットを読み込む"
     },
     {
       "Id": "assetbundle-provider",
@@ -437,7 +455,10 @@
       "PrerequisiteEn": "Unity prepares content on Play.",
       "PrerequisiteZh": "进入播放模式时自动准备资源。",
       "PrerequisiteJa": "再生時にコンテンツを自動生成します。",
-      "ScenePath": "Assets/AfterHours/Scenes/BundleDesk.unity"
+      "ScenePath": "Assets/AfterHours/Scenes/BundleDesk.unity",
+      "ActionEn": "Load asset",
+      "ActionZh": "加载资源",
+      "ActionJa": "アセットを読み込む"
     },
     {
       "Id": "network-tcp-messages",
@@ -454,7 +475,10 @@
       "PrerequisiteEn": "Unity starts the local service on Play if Node.js is on PATH.",
       "PrerequisiteZh": "Unity 能在 PATH 中找到 Node.js 时，播放会自动启动本机服务。",
       "PrerequisiteJa": "PATH に Node.js があれば、再生時にローカルサービスが起動します。",
-      "ScenePath": "Assets/AfterHours/Scenes/NetworkDesk.unity"
+      "ScenePath": "Assets/AfterHours/Scenes/NetworkDesk.unity",
+      "ActionEn": "Send request",
+      "ActionZh": "发送请求",
+      "ActionJa": "リクエストを送信"
     },
     {
       "Id": "protocol-handshake-reconnect",
