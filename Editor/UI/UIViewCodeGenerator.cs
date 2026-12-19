@@ -111,7 +111,7 @@ namespace Tritone.Editor.UI
             code.Line();
             code.Open($"namespace {prefabRef.Namespace}");
             code.Line("/// <summary>");
-            code.Line($"/// Provides strongly typed references for the {EscapeXml(prefabRef.name)} prefab.");
+            code.Line($"/// Provides strongly typed references for the {GenerationUtility.EscapeXml(prefabRef.name)} prefab.");
             code.Line("/// </summary>");
             code.Open($"public sealed class {className} : global::Tritone.Unity.UI.UIView");
             foreach (var reference in prefabRef.References)
@@ -119,7 +119,7 @@ namespace Tritone.Editor.UI
                 var description = string.IsNullOrWhiteSpace(reference.Description) ? reference.Name : reference.Description;
                 var typeName    = "global::" + reference.Value.GetType().FullName.Replace('+', '.');
                 code.Line("/// <summary>");
-                code.Line($"/// {EscapeXml(description)}");
+                code.Line($"/// {GenerationUtility.EscapeXml(description)}");
                 code.Line("/// </summary>");
                 code.Line($"public {typeName} {reference.Name};");
                 code.Line();
@@ -157,7 +157,7 @@ namespace Tritone.Editor.UI
             if (prefabRef.References == null)
                 return true;
 
-            HashSet<string> names = new(StringComparer.Ordinal);
+            HashSet<string> names = new(StringComparer.Ordinal) { className, nameof(UIView.SortingNodes) };
             foreach (var reference in prefabRef.References)
             {
                 if (!reference.Value)
@@ -176,7 +176,7 @@ namespace Tritone.Editor.UI
                 }
                 if (!names.Add(reference.Name))
                 {
-                    Debug.LogError($"UIView reference '{reference.Name}' is duplicated.", prefabRef);
+                    Debug.LogError($"UIView reference '{reference.Name}' is reserved or duplicated.", prefabRef);
                     return false;
                 }
             }
@@ -214,16 +214,6 @@ namespace Tritone.Editor.UI
                     return type;
             }
             return null;
-        }
-
-        /// <summary>
-        /// Escapes text used inside generated XML documentation.
-        /// </summary>
-        /// <param name="value">The unescaped documentation text.</param>
-        /// <returns>The escaped documentation text.</returns>
-        private static string EscapeXml(string value)
-        {
-            return value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
         }
     }
 }

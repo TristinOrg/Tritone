@@ -152,7 +152,7 @@ namespace Tritone.Editor.CodeGeneration
             code.Line("/// <summary>");
             code.Line("/// Stores the generated protocol version and deterministic wire schema fingerprint.");
             code.Line("/// </summary>");
-            code.Line($"public static readonly NetworkProtocolDescriptor Protocol = new NetworkProtocolDescriptor(\"{schema.ProtocolId}\", {schema.MajorVersion}, {schema.MinorVersion}, {schema.MinimumMinorVersion}, \"{ComputeFingerprint(schema)}\");");
+            code.Line($"public static readonly NetworkProtocolDescriptor Protocol = new NetworkProtocolDescriptor(\"{GenerationUtility.EscapeLiteral(schema.ProtocolId)}\", {schema.MajorVersion}, {schema.MinorVersion}, {schema.MinimumMinorVersion}, \"{ComputeFingerprint(schema)}\");");
             code.Line();
             for (int i = 0, cnt = messages.Length; i < cnt; i++)
             {
@@ -202,7 +202,11 @@ namespace Tritone.Editor.CodeGeneration
                 throw new InvalidDataException("At least one network message is required.");
 
             HashSet<int> ids      = new();
-            HashSet<string> names = new(StringComparer.Ordinal);
+            HashSet<string> names = new(StringComparer.OrdinalIgnoreCase)
+            {
+                "NetworkMessages", "NetworkProtocolDescriptor", "IMessageSerializer", "MessageWriter", "MessageReader",
+                "INetworkResponse", "System"
+            };
             Dictionary<string, NetworkMessageDefinition> byName = new(StringComparer.Ordinal);
             for (int i = 0, cnt = schema.Messages.Length; i < cnt; i++)
             {
@@ -212,9 +216,10 @@ namespace Tritone.Editor.CodeGeneration
                 if (message.Id <= 0 || !ids.Add(message.Id))
                     throw new InvalidDataException(
                         $"Network message '{message.Name}' has an invalid or duplicate ID.");
-                if (!names.Add(message.Name))
+                if (!names.Add(message.Name) || !names.Add(message.Name + "Codec") ||
+                    message.Name == "RequestId" && (IsKind(message, "Request") || IsKind(message, "Response")))
                     throw new InvalidDataException(
-                        $"Network message '{message.Name}' is defined more than once.");
+                        $"Network message '{message.Name}' conflicts with another generated type or file.");
                 if (!string.IsNullOrEmpty(message.Kind) &&
                     !IsKind(message, "Request") &&
                     !IsKind(message, "Response") &&
@@ -247,10 +252,10 @@ namespace Tritone.Editor.CodeGeneration
                             throw new InvalidDataException(
                                 $"Message '{message.Name}' field {i} is null.");
                 GenerationUtility.ValidateIdentifier(field.Name, "Network field");
-                if (field.Name == "RequestId" || !fields.Add(field.Name))
+                if (field.Name == "RequestId" || field.Name == message.Name || !fields.Add(field.Name))
                     throw new InvalidDataException(
                         $"Message '{message.Name}' field '{field.Name}' is reserved or duplicated.");
-                if (!sCodecMethods.ContainsKey(field.Type))
+                if (string.IsNullOrWhiteSpace(field.Type) || !sCodecMethods.ContainsKey(field.Type))
                     throw new InvalidDataException(
                         $"Message '{message.Name}' field '{field.Name}' uses unsupported type '{field.Type}'.");
             }

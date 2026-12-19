@@ -279,7 +279,7 @@ namespace Tritone.Editor.Tables
             }
 
             fieldTypes     = new ITableFieldType[table.Fields.Length];
-            var fieldNames = new HashSet<string>(StringComparer.Ordinal);
+            var fieldNames = new HashSet<string>(StringComparer.Ordinal) { "Key", table.Name + "Row" };
             var keyCount   = 0;
             for (var i = 0; i < table.Fields.Length; i++)
             {
@@ -301,7 +301,7 @@ namespace Tritone.Editor.Tables
                 }
                 if (!fieldNames.Add(field.Name))
                 {
-                    diagnostics.Error("TRT-TABLE-2203", $"Table '{table.Name}' field '{field.Name}' is duplicated.", nameLocation);
+                    diagnostics.Error("TRT-TABLE-2203", $"Table '{table.Name}' field '{field.Name}' is reserved or duplicated.", nameLocation);
                 }
                 if (!mFieldTypes.TryGetValue(field.Type, out fieldTypes[i]))
                 {

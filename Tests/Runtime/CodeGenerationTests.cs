@@ -499,5 +499,36 @@ namespace Tritone.Tests
             Assert.AreEqual("Id\nint\n1", File.ReadAllText(path));
             Assert.AreEqual(1, Directory.GetFiles(mOutputPath).Length);
         }
+
+        [TestCase("class")]
+        [TestCase("Key")]
+        [TestCase("RoleRow")]
+        public void Tables_RejectFieldsThatCannotCompile(string field)
+        {
+            Directory.CreateDirectory(mOutputPath);
+            var path = Path.Combine(mOutputPath, "Roles.csv");
+            File.WriteAllText(path, $"{field}\nint\n1");
+            Assert.IsFalse(TableCodeGenerator.Compile(CreateSourceSchema(path)).Succeeded);
+            Assert.IsFalse(File.Exists(Path.Combine(mOutputPath, "RoleTable.Generated.cs")));
+        }
+
+        [TestCase("NetworkMessages")]
+        [TestCase("LoginResponseCodec")]
+        [TestCase("loginresponse")]
+        [TestCase("event")]
+        public void Network_RejectsConflictingTypesBeforeWriting(string name)
+        {
+            var schema = CreateNetworkSchema();
+            schema.Messages[0].Name = name;
+            Assert.Throws<InvalidDataException>(() => NetworkCodeGenerator.Generate(schema));
+            Assert.IsFalse(Directory.Exists(mOutputPath));
+        }
+
+        [Test]
+        public void GeneratedSource_ProtectsCommentAndLiteralBoundaries()
+        {
+            Assert.AreEqual("a b &amp; &lt;c&gt; d", GenerationUtility.EscapeXml("a\r\nb & <c>\u2028d"));
+            Assert.AreEqual(@"a\r\nb\u2028c", GenerationUtility.EscapeLiteral("a\r\nb\u2028c"));
+        }
     }
 }

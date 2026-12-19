@@ -32,7 +32,7 @@ namespace Tritone.Editor.Tables
             for (var i = 0; i < table.Fields.Length; i++)
             {
                 var field       = table.Fields[i];
-                var description = string.IsNullOrWhiteSpace(field.Description) ? $"Stores the {field.Name} configuration value." : EscapeXml(field.Description);
+                var description = string.IsNullOrWhiteSpace(field.Description) ? $"Stores the {field.Name} configuration value." : GenerationUtility.EscapeXml(field.Description);
                 code.Line("/// <summary>");
                 code.Line($"/// {description}");
                 code.Line("/// </summary>");
@@ -48,7 +48,7 @@ namespace Tritone.Editor.Tables
             code.Line("/// </summary>");
             code.Open($"public static partial class {table.Name}Table");
             code.Line("/// <summary>Stores the configured runtime asset path.</summary>");
-            code.Line($"public const string Path = \"{EscapeString(table.Path)}\";");
+            code.Line($"public const string Path = \"{GenerationUtility.EscapeLiteral(table.Path)}\";");
             code.Close();
             code.Close();
             return new TableGeneratedFile(Path.Combine(output, table.Name + "Table.Generated.cs"), code.ToString());
@@ -67,22 +67,6 @@ namespace Tritone.Editor.Tables
                 }
             }
             throw new InvalidOperationException($"Table '{table.Name}' has no key field.");
-        }
-
-        /// <summary>Escapes one generated string literal.</summary>
-        /// <param name="value">The unescaped value.</param>
-        /// <returns>The escaped value.</returns>
-        private static string EscapeString(string value)
-        {
-            return value.Replace("\\", "\\\\").Replace("\"", "\\\"");
-        }
-
-        /// <summary>Escapes generated XML documentation.</summary>
-        /// <param name="value">The unescaped text.</param>
-        /// <returns>The escaped text.</returns>
-        private static string EscapeXml(string value)
-        {
-            return value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
         }
     }
 }
