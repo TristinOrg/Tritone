@@ -6,6 +6,7 @@
     "Tritone.Editor",
     "Tritone.Content",
     "Tritone.Unity",
+    "Unity.Addressables",
     "Unity.Addressables.Editor"
   ],
   "includePlatforms": ["Editor"],

@@ -7,6 +7,7 @@ using AfterHours.Bootstrap;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 using UnityEngine.SceneManagement;
 using Debug = UnityEngine.Debug;
 
@@ -63,28 +64,62 @@ namespace AfterHours.Editor
             }
         }
 
-        private static void PrepareProviders()
+        internal static void PrepareProviders()
         {
-            string fingerprint = string.Join("|", EditorUserBuildSettings.activeBuildTarget,
-                PlayerSettings.bundleVersion,
-                AssetDatabase.GetAssetDependencyHash(AfterHoursContentAuthoring.ClueTablePath),
-                AssetDatabase.GetAssetDependencyHash(AfterHoursContentAuthoring.SystemsPanelPath));
-            bool hasBundle = File.Exists(AfterHoursAssetBundleBootstrap.ContentRoot + "/after-hours-case-data") &&
-                             File.Exists(AfterHoursAssetBundleBootstrap.ContentRoot + "/manifest.json");
-            string addressablesRoot = "Library/com.unity.addressables/aa";
-            bool hasAddressables = Directory.Exists(addressablesRoot) &&
-                                   Directory.GetFiles(addressablesRoot, "settings.json", SearchOption.AllDirectories).Length > 0;
-            if (hasBundle && hasAddressables && File.Exists(BuildStamp) && File.ReadAllText(BuildStamp) == fingerprint)
+            string stamp = GetBuildStamp();
+            if (stamp != null && File.Exists(BuildStamp) && File.ReadAllText(BuildStamp) == stamp)
                 return;
 
             AfterHoursContentAuthoring.PrepareProviderLabs();
             AfterHoursContentAuthoring.BuildAddressablesContent();
             AfterHoursContentAuthoring.BuildLocalBundleAndManifest();
+
+            stamp = GetBuildStamp();
+            if (stamp == null)
+                throw new InvalidDataException("The sample build did not produce all required provider files.");
+
             Directory.CreateDirectory(Path.GetDirectoryName(BuildStamp));
-            File.WriteAllText(BuildStamp, string.Join("|", EditorUserBuildSettings.activeBuildTarget,
-                PlayerSettings.bundleVersion,
+            File.WriteAllText(BuildStamp, stamp);
+        }
+
+        private static string GetBuildStamp()
+        {
+            string outputs = GetOutputStamp(Addressables.BuildPath, AfterHoursAssetBundleBootstrap.ContentRoot);
+            if (outputs == null)
+                return null;
+
+            return string.Join("|", "v2", EditorUserBuildSettings.activeBuildTarget, PlayerSettings.bundleVersion,
                 AssetDatabase.GetAssetDependencyHash(AfterHoursContentAuthoring.ClueTablePath),
-                AssetDatabase.GetAssetDependencyHash(AfterHoursContentAuthoring.SystemsPanelPath)));
+                AssetDatabase.GetAssetDependencyHash(AfterHoursContentAuthoring.SystemsPanelPath), outputs);
+        }
+
+        internal static string GetOutputStamp(string addressablesRoot, string bundleRoot)
+        {
+            if (!Directory.Exists(addressablesRoot))
+                return null;
+
+            string[] catalogs = Directory.GetFiles(addressablesRoot, "catalog.*");
+            if (catalogs.Length == 0)
+                return null;
+
+            List<string> paths = new(catalogs)
+            {
+                Path.Combine(addressablesRoot, "settings.json"),
+                Path.Combine(bundleRoot, "manifest.json"),
+                Path.Combine(bundleRoot, "after-hours-case-data")
+            };
+            paths.AddRange(Directory.GetFiles(addressablesRoot, "afterhourslocalcontent*.bundle", SearchOption.AllDirectories));
+            paths.Sort(StringComparer.Ordinal);
+
+            List<string> entries = new();
+            foreach (string path in paths)
+            {
+                FileInfo file = new(path);
+                if (!file.Exists || file.Length == 0)
+                    return null;
+                entries.Add($"{path}:{file.Length}:{file.LastWriteTimeUtc.Ticks}");
+            }
+            return string.Join("|", entries);
         }
 
         private static void StartService(string script, int port, string portVariable)

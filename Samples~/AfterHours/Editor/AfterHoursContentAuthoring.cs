@@ -64,6 +64,7 @@ namespace AfterHours.Editor
                 PlayerSettings.bundleVersion,
                 AfterHoursAssetBundleBootstrap.ContentRoot,
                 EditorUserBuildSettings.activeBuildTarget,
+                BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.ForceRebuildAssetBundle,
                 assets: new[]
                 {
                     new ContentBuildAsset("Tables/clues", ClueTablePath),

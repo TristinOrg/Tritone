@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using AfterHours.Editor;
 using NUnit.Framework;
 using UnityEditor;
@@ -40,6 +41,38 @@ namespace AfterHours.Tests
             "editor-ui-view-binding", "editor-network-code-generation", "editor-table-validation-and-generation",
             "editor-scene-authoring", "editor-active-platform-content-build"
         };
+
+        [Test]
+        public void ProviderCacheRequiresCurrentTargetSettingsAndCompleteFiles()
+        {
+            string root   = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            string target = Path.Combine(root, "Windows");
+            string bundle = Path.Combine(root, "after-hours-case-data");
+            try
+            {
+                Directory.CreateDirectory(target);
+                File.WriteAllText(Path.Combine(root, "settings.json"), "other platform");
+                File.WriteAllText(Path.Combine(root, "manifest.json"), "manifest");
+                File.WriteAllText(Path.Combine(target, "catalog.json"), "catalog");
+                File.WriteAllText(bundle, "complete");
+                Assert.IsNull(AfterHoursPlayModePreparation.GetOutputStamp(target, root));
+
+                File.WriteAllText(Path.Combine(target, "settings.json"), "active platform");
+                string stamp = AfterHoursPlayModePreparation.GetOutputStamp(target, root);
+                Assert.IsNotNull(stamp);
+                Assert.AreEqual(stamp, AfterHoursPlayModePreparation.GetOutputStamp(target, root));
+
+                File.WriteAllText(bundle, "bad");
+                Assert.AreNotEqual(stamp, AfterHoursPlayModePreparation.GetOutputStamp(target, root));
+                File.WriteAllText(bundle, string.Empty);
+                Assert.IsNull(AfterHoursPlayModePreparation.GetOutputStamp(target, root));
+            }
+            finally
+            {
+                if (Directory.Exists(root))
+                    Directory.Delete(root, true);
+            }
+        }
 
         [Test]
         public void RegisteringAgainPreservesHostScenesAndEnablesOneHub()
