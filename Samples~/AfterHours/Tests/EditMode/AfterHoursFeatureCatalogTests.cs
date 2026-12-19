@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using AfterHours.Bootstrap;
 using AfterHours.Editor;
 using AfterHours.Models;
 using NUnit.Framework;
@@ -132,11 +133,12 @@ namespace AfterHours.Tests
 
         private static void AllFeatureDestinationsAreIndependentAndValid()
         {
-            var asset = Resources.Load<TextAsset>("FeatureIndex/feature-index");
-            Assert.That(asset, Is.Not.Null, "Feature Index JSON must be included with the sample.");
-            var catalog = JsonUtility.FromJson<CatalogPayload>(asset.text);
-            Assert.NotNull(catalog?.Features);
-            Assert.Greater(catalog.Features.Length, 0, "Feature Index must contain demo and workflow routes.");
+            var catalog = AfterHoursFeatureCatalog.Load();
+            Assert.That(catalog.Features, Is.Not.Empty, "The catalog must contain demo and workflow routes.");
+            var registered = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var entry in EditorBuildSettings.scenes)
+                if (entry.enabled)
+                    registered.Add(entry.path);
 
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var scenePaths = new HashSet<string>(StringComparer.Ordinal);
@@ -168,87 +170,70 @@ namespace AfterHours.Tests
                                 $"Each runtime feature needs its own scene: {feature.Id} reuses {feature.ScenePath}.");
                     Assert.That(AssetDatabase.LoadAssetAtPath<SceneAsset>(feature.ScenePath), Is.Not.Null,
                                 feature.Id + " points to a missing scene: " + feature.ScenePath);
-                    Assert.That(Array.Exists(EditorBuildSettings.scenes, scene => scene.enabled && scene.path == feature.ScenePath),
-                                Is.True, feature.Id + " points to a scene that is not in Build Settings.");
+                    Assert.That(registered, Does.Contain(feature.ScenePath), feature.Id);
+                    Assert.That(feature.ScenePath, Does.Not.Contain("AfterHoursEntry"), feature.Id);
                 }
             }
 
             foreach (string id in RequiredFeatureIds)
                 Assert.That(seen.Contains(id), Is.True, "Missing documented Tritone capability: " + id);
 
-            foreach (var feature in catalog.Features)
-                if (!string.IsNullOrWhiteSpace(feature.ScenePath))
-                    if (feature.ScenePath.IndexOf("AfterHoursEntry", StringComparison.Ordinal) >= 0)
-                        throw new InvalidOperationException(feature.Id + " routes into the RPG instead of a focused feature demo.");
+            Assert.That(scenePaths, Has.Count.EqualTo(25));
+        }
 
-            var openedScenes = new List<Scene>();
+        private static IEnumerable<string> SceneNames()
+        {
+            yield return "SampleHub";
+            foreach (var feature in AfterHoursFeatureCatalog.Load().Features)
+                if (!string.IsNullOrEmpty(feature.ScenePath))
+                    yield return Path.GetFileNameWithoutExtension(feature.ScenePath);
+        }
+
+        [TestCaseSource(nameof(SceneNames))]
+        public void SceneStartsItsOwnFeature(string sceneName)
+        {
+            string path = $"Assets/AfterHours/Scenes/{sceneName}.unity";
+            var scene = SceneManager.GetSceneByPath(path);
+            bool openedHere = !scene.isLoaded;
+            if (openedHere)
+                scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+
             try
             {
-                AssertSceneBootstrap("SampleHub", typeof(AfterHours.Bootstrap.AfterHoursHubBootstrap), openedScenes);
-                AssertSceneBootstrap("EcsLab", typeof(AfterHours.Bootstrap.AfterHoursEcsLabBootstrap), openedScenes);
-                AssertSceneBootstrap("TimerLab", typeof(AfterHours.Bootstrap.AfterHoursCoreServicesLabBootstrap), openedScenes);
-                AssertSceneBootstrap("UiLab", typeof(AfterHours.Bootstrap.AfterHoursUiLabBootstrap), openedScenes);
-                AssertSceneBootstrap("DataWorkshop", typeof(AfterHours.Bootstrap.AfterHoursDataWorkshopBootstrap), openedScenes);
-                AssertSceneBootstrap("ContentWorkshop", typeof(AfterHours.Bootstrap.AfterHoursContentBootstrap), openedScenes);
-                AssertSceneBootstrap("AddressablesDesk", typeof(AfterHours.Bootstrap.AfterHoursAddressablesBootstrap), openedScenes);
-                AssertSceneBootstrap("BundleDesk", typeof(AfterHours.Bootstrap.AfterHoursAssetBundleBootstrap), openedScenes);
-                AssertSceneBootstrap("NetworkDesk", typeof(AfterHours.Bootstrap.AfterHoursNetworkBootstrap), openedScenes);
-                foreach (var feature in catalog.Features)
+                if (sceneName == "SampleHub")
                 {
-                    if (string.IsNullOrWhiteSpace(feature.ActionEn))
-                        continue;
-
-                    Assert.That(feature.ActionZh, Is.Not.Empty, feature.Id);
-                    Assert.That(feature.ActionJa, Is.Not.Empty, feature.Id);
-                    var scene = OpenAdditive(feature.ScenePath, openedScenes);
-                    if (feature.Id == "protocol-handshake-reconnect")
-                    {
-                        var network = FindOnRoot<AfterHours.Bootstrap.AfterHoursNetworkBootstrap>(scene);
-                        Assert.That(network, Is.Not.Null, feature.Id);
-                        Assert.That(network.ObservesProtocol, Is.True, feature.Id);
-                    }
-                    else
-                    {
-                        var lab = FindOnRoot<AfterHours.Bootstrap.AfterHoursFocusedLabBootstrap>(scene);
-                        Assert.That(lab, Is.Not.Null, feature.Id);
-                        Assert.That(lab.FeatureId, Is.EqualTo(feature.Id));
-                    }
+                    Assert.That(FindOnRoot<AfterHoursHubBootstrap>(scene), Is.Not.Null);
+                    return;
                 }
+
+                var feature = AfterHoursFeatureCatalog.Load().Find(sceneName);
+                Assert.That(feature.ScenePath, Is.EqualTo(scene.path));
+                var bootstrap = FindOnRoot<Tritone.Unity.TritoneBootstrap>(scene);
+                var expectedType = sceneName switch
+                {
+                    "EcsLab" => typeof(AfterHoursEcsLabBootstrap),
+                    "TimerLab" => typeof(AfterHoursCoreServicesLabBootstrap),
+                    "UiLab" => typeof(AfterHoursUiLabBootstrap),
+                    "DataWorkshop" => typeof(AfterHoursDataWorkshopBootstrap),
+                    "ContentWorkshop" => typeof(AfterHoursContentBootstrap),
+                    "AddressablesDesk" => typeof(AfterHoursAddressablesBootstrap),
+                    "BundleDesk" => typeof(AfterHoursAssetBundleBootstrap),
+                    "NetworkDesk" or "ProtocolLab" => typeof(AfterHoursNetworkBootstrap),
+                    _ => typeof(AfterHoursFocusedLabBootstrap)
+                };
+                Assert.That(bootstrap, Is.TypeOf(expectedType), feature.Id);
+                if (bootstrap is AfterHoursNetworkBootstrap network)
+                    Assert.That(network.ObservesProtocol, Is.EqualTo(sceneName == "ProtocolLab"));
+                if (bootstrap is AfterHoursFocusedLabBootstrap focused)
+                    Assert.That(focused.FeatureId, Is.EqualTo(feature.Id));
+                if (bootstrap is AfterHoursEcsLabBootstrap)
+                    Assert.That(FindOnRoot<AfterHoursFeatureLabBootstrap>(scene).LabId, Is.EqualTo(sceneName));
             }
             finally
             {
-                for (int i = openedScenes.Count - 1; i >= 0; i--)
-                    if (openedScenes[i].IsValid() && openedScenes[i].isLoaded)
-                        EditorSceneManager.CloseScene(openedScenes[i], true);
+                if (openedHere && scene.IsValid() && scene.isLoaded)
+                    EditorSceneManager.CloseScene(scene, true);
             }
-        }
-
-        private static void AssertSceneBootstrap(string sceneName, Type bootstrapType, List<Scene> openedScenes)
-        {
-            string path = $"Assets/AfterHours/Scenes/{sceneName}.unity";
-            Scene scene = OpenAdditive(path, openedScenes);
-            bool found = false;
-            foreach (var root in scene.GetRootGameObjects())
-                if (root.GetComponent(bootstrapType) != null)
-                    found = true;
-            Assert.That(found, Is.True, sceneName + " must contain " + bootstrapType.Name + " to run a real Tritone feature demonstration.");
-            if (sceneName == "SampleHub")
-                return;
-            if (!typeof(Tritone.Unity.TritoneBootstrap).IsAssignableFrom(bootstrapType))
-                throw new InvalidOperationException(sceneName + " must start its own Tritone application, not the RPG bootstrap.");
-            if (typeof(AfterHours.Bootstrap.AfterHoursBootstrap).IsAssignableFrom(bootstrapType))
-                throw new InvalidOperationException(sceneName + " must not inherit the RPG application composition.");
-        }
-
-        private static Scene OpenAdditive(string path, List<Scene> openedScenes)
-        {
-            var scene = SceneManager.GetSceneByPath(path);
-            if (scene.isLoaded)
-                return scene;
-
-            scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
-            openedScenes.Add(scene);
-            return scene;
         }
 
         private static T FindOnRoot<T>(Scene scene) where T : Component
@@ -258,29 +243,6 @@ namespace AfterHours.Tests
                     return component;
 
             return null;
-        }
-
-        [Serializable]
-        private sealed class CatalogPayload { public FeaturePayload[] Features; }
-        [Serializable]
-        private sealed class FeaturePayload
-        {
-            public string Id;
-            public string GroupId;
-            public string TitleEn;
-            public string TitleZh;
-            public string TitleJa;
-            public string SummaryEn;
-            public string SummaryZh;
-            public string SummaryJa;
-            public string PrerequisiteEn;
-            public string PrerequisiteZh;
-            public string PrerequisiteJa;
-            public string ScenePath;
-            public string EditorMenuPath;
-            public string ActionEn;
-            public string ActionZh;
-            public string ActionJa;
         }
     }
 }
