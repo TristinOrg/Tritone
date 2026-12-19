@@ -57,6 +57,23 @@ namespace AfterHours.Domain
             if (EvaluateVictory())
                 return;
 
+            // If no one can act, skip whole rounds in one pass, even for long stuns.
+            var skipped = int.MaxValue;
+            foreach (var actor in mActors)
+            {
+                if (actor.IsAlive)
+                    skipped = Math.Min(skipped, actor.StunTurns);
+                if (skipped == 0)
+                    break;
+            }
+            if (skipped > 0)
+            {
+                foreach (var actor in mActors)
+                    if (actor.IsAlive)
+                        actor.StunTurns -= skipped;
+                Round = (int)Math.Min(int.MaxValue, (long)Round + skipped);
+            }
+
             int previous = mCurrentIndex;
             for (int offset = 1; offset <= mActors.Count; offset++)
             {
@@ -70,14 +87,11 @@ namespace AfterHours.Domain
                     continue;
                 }
 
-                if (previous >= 0 && index <= previous)
+                if (previous >= 0 && index <= previous && Round < int.MaxValue)
                     Round++;
                 mCurrentIndex = index;
                 return;
             }
-
-            EvaluateVictory();
-            mCurrentIndex = -1;
         }
 
         public void CompleteIfResolved()

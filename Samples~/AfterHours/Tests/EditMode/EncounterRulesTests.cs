@@ -58,5 +58,19 @@ namespace AfterHours.Tests
             Assert.That(mission.RewardGranted, Is.False);
             Assert.That(mission.ExperienceAwarded, Is.Zero);
         }
+
+        [Test]
+        public void AllStunnedActorsResumeAtTheEarliestAvailableTurn()
+        {
+            var ally = new EncounterActor(1, "Morrow", false, 20, 4, 5, 0, 2, stunTurns: 5);
+            var enemy = new EncounterActor(2, "Platform Echo", true, 20, 0, 3, 0, 1, stunTurns: 2);
+
+            var state = new EncounterState(new[] { ally, enemy });
+
+            Assert.AreSame(enemy, state.CurrentActor);
+            Assert.AreEqual(3, state.Round);
+            Assert.AreEqual(2, ally.StunTurns);
+            Assert.AreEqual(0, enemy.StunTurns);
+        }
     }
 }
