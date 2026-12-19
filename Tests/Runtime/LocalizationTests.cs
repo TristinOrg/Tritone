@@ -17,6 +17,28 @@ namespace Tritone.Tests
     /// </summary>
     public sealed class LocalizationTests
     {
+        [Test]
+        public void SetLanguage_ReselectingCurrentLanguageSupersedesPendingLoad()
+        {
+            LocalizationAssetProvider provider = new();
+            using var application = new GameApplicationBuilder()
+                .UseAssets(provider)
+                .UseTables()
+                .UseLocalization("en")
+                .Build();
+            application.Start();
+            var localization = application.Services.GetRequired<ILocalizationService>();
+            provider.Pending = new TaskCompletionSource<object>();
+            var pending = localization.SetLanguageAsync("zh-CN");
+            localization.SetLanguage("en");
+            provider.Pending.SetResult(provider.Load("Localization/zh-CN", typeof(TextAsset)));
+            pending.GetAwaiter().GetResult();
+
+            Assert.AreEqual("en", localization.Language);
+            Assert.AreEqual("Hello", localization.Get("Greeting"));
+            Assert.AreEqual(1, provider.ReleaseCount);
+        }
+
         /// <summary>
         /// Verifies language tables switch while missing keys remain readable.
         /// </summary>
@@ -58,6 +80,7 @@ namespace Tritone.Tests
 
             // Gets the number of released table assets.
             internal int ReleaseCount { get; private set; }
+            internal TaskCompletionSource<object> Pending;
 
             /// <inheritdoc />
             public object Load(string path, Type assetType)
@@ -68,7 +91,7 @@ namespace Tritone.Tests
             /// <inheritdoc />
             public Task<object> LoadAsync(string path, Type assetType)
             {
-                return Task.FromResult((object)mAssets[path]);
+                return Pending?.Task ?? Task.FromResult((object)mAssets[path]);
             }
 
             /// <inheritdoc />

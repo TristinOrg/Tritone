@@ -76,10 +76,10 @@ namespace Tritone.Localization
         public void SetLanguage(string language)
         {
             language = ValidateLanguage(language);
+            mRequestId++;
             if (string.Equals(Language, language, StringComparison.Ordinal))
                 return;
 
-            mRequestId++;
             var next = LoadTable<string, LocalizationRow>(ResolvePath(language));
             Activate(language, next);
         }
@@ -88,10 +88,10 @@ namespace Tritone.Localization
         public new async Task SetLanguageAsync(string language)
         {
             language = ValidateLanguage(language);
+            var requestId = ++mRequestId;
             if (string.Equals(Language, language, StringComparison.Ordinal))
                 return;
 
-            var requestId = ++mRequestId;
             var next = await LoadTableAsync<string, LocalizationRow>(ResolvePath(language));
             if (requestId != mRequestId)
             {
