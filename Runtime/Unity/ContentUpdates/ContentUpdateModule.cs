@@ -85,20 +85,34 @@ namespace Tritone.Unity.ContentUpdates
             await mUpdateLock.WaitAsync(cancellationToken);
             try
             {
+                ContentUpdateResult result;
+                ContentUpdateProgress completed = default;
+                void Report(ContentUpdateProgress value)
+                {
+                    if (value.Stage == EContentUpdateStage.Completed)
+                        completed = value;
+                    else
+                        progress(value);
+                }
+
                 mBeginUpdate.Invoke();
                 try
                 {
-                    var result = await mUpdater.UpdateAsync(progress, cancellationToken);
+                    result = await mUpdater.UpdateAsync(progress == null ? null : Report, cancellationToken);
                     if (mStopped)
                         throw new ObjectDisposedException(nameof(ContentUpdateModule));
                     if (result.Updated)
                         mActivateManifest.Invoke(result.ActiveManifest);
-                    return result;
                 }
                 finally
                 {
                     mEndUpdate.Invoke();
                 }
+
+                // A completion observer may immediately load an asset or throw.
+                // Finish activation and reopen the provider before notifying it.
+                progress?.Invoke(completed);
+                return result;
             }
             finally
             {

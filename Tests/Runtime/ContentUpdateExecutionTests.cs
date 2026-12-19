@@ -479,6 +479,36 @@ namespace Tritone.Tests
             provider.EndUpdate();
         }
 
+        [UnityTest]
+        public IEnumerator CompletionCallback_CanLoadTheNewlyActivatedVersion()
+        {
+            return RunAsync(async () =>
+            {
+                var bytes = new byte[] { 1, 2 };
+                var manifest = new ContentManifest("1",
+                    new[] { CreateBundle("ui", "ui.bundle", bytes) },
+                    new[] { new ContentAsset("Login", "ui", "Login.prefab") });
+                var source = new MemoryContentUpdateSource(mSerializer);
+                source.SetContent(manifest, "ui.bundle", bytes);
+                var settings = new ContentUpdateSettings(mRootPath);
+                var bundles = new FakeBundleSource();
+                var login = new BundleTestAsset("Login");
+                bundles.AddAsset("ui", "Login.prefab", login);
+                var provider = new ContentAssetBundleProvider(settings, mSerializer, bundles);
+                var module = new ContentUpdateModule(new ContentUpdater(settings, source, mSerializer),
+                    provider.BeginUpdate, provider.EndUpdate, provider.Activate);
+                using var scope = module.CreateScope();
+                object loaded = null;
+                await scope.UpdateAsync(progress =>
+                {
+                    if (progress.Stage == EContentUpdateStage.Completed)
+                        loaded = provider.Load("Login", typeof(BundleTestAsset));
+                });
+                Assert.AreSame(login, loaded);
+                provider.Release(loaded);
+            });
+        }
+
         /// <summary>
         /// Advances one asynchronous test without blocking the Unity synchronization context.
         /// </summary>
