@@ -93,7 +93,7 @@ namespace AfterHours.Bootstrap
 
             base.Awake();
             mController = new AfterHoursFeatureLabController(mFeatureId, RunDemo, ResetDemo);
-            mController.Show();
+            mController.ShowFor(this);
             if (mFeatureId == "audio")
                 mAudioSamples = new float[256];
         }

@@ -21,7 +21,6 @@ using Tritone.Unity.UI;
 using Tritone.Timing;
 using Tritone.Tweening;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace AfterHours.Bootstrap
@@ -34,10 +33,8 @@ namespace AfterHours.Bootstrap
 
         public static void ReturnToSampleHub()
         {
-            var activeBootstrap = FindObjectOfType<TritoneBootstrap>();
-            if (activeBootstrap != null)
-                Destroy(activeBootstrap.gameObject);
-            SceneManager.LoadScene("SampleHub");
+            if (!AfterHoursHubBootstrap.TryReturn(FindObjectOfType<AfterHoursBootstrap>()))
+                Debug.LogError("Register the Tritone sample scenes before returning to the Hub.");
         }
 
         protected override void Awake()

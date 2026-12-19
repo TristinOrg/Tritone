@@ -30,7 +30,7 @@ namespace AfterHours.Bootstrap
             mWindows.AddWindow(typeof(AfterHoursSystemsPanelWindow), "UI/SystemsPanel", EUILayer.Popup, EUIWindowLifetime.Application);
             mController = new AfterHoursFeatureLabController("UiLab", ToggleWindow, ResetWindow);
             // Tritone starts its Popup sorting range at -5000.
-            mController.Show(sortingOrder: -10000);
+            mController.ShowFor(this, sortingOrder: -10000);
         }
 
         private void ToggleWindow()

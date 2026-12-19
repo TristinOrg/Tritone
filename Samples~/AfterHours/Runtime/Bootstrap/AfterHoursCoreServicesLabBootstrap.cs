@@ -27,7 +27,7 @@ namespace AfterHours.Bootstrap
             base.Awake();
             mTimers = Application.Services.GetRequired<ITimerService>().CreateScope();
             mController = new AfterHoursFeatureLabController("TimerLab", RunProbe, ResetProbe);
-            mController.Show();
+            mController.ShowFor(this);
         }
 
         private void RunProbe()

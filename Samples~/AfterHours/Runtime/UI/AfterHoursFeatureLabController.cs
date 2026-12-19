@@ -1,7 +1,6 @@
 using AfterHours.Models;
 using AfterHours.Bootstrap;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using System;
 
@@ -20,6 +19,7 @@ namespace AfterHours.UI
         private readonly string mLabId;
         private string mLocale;
         private GameObject mRoot;
+        private Tritone.Unity.TritoneBootstrap mOwner;
         private Text mEcsReadout;
         private int mLastCount = -1;
         private int mLastPercent = -1;
@@ -40,8 +40,11 @@ namespace AfterHours.UI
             mResetDemo = resetDemo;
         }
 
-        public void Show(int sortingOrder = 0)
+        public void Show(int sortingOrder = 0) => ShowFor(null, sortingOrder);
+
+        internal void ShowFor(Tritone.Unity.TritoneBootstrap owner, int sortingOrder = 0)
         {
+            mOwner = owner;
             mLastCount = mLastPercent = -1;
             mLocale = AfterHoursFeatureCatalog.CurrentLocale;
             mFeature = AfterHoursFeatureCatalog.Load().Find(mLabId);
@@ -385,18 +388,12 @@ namespace AfterHours.UI
 
         private void ReturnToHub()
         {
-            if (!Application.CanStreamedLevelBeLoaded("SampleHub"))
+            if (!AfterHoursHubBootstrap.TryReturn(mOwner))
             {
                 SetResult(Localized("Register the sample scenes from the Tritone / After Hours menu first.",
                                     "请先从 Tritone / After Hours 菜单注册示例场景。",
                                     "先に Tritone / After Hours メニューでサンプルシーンを登録してください。"));
-                return;
             }
-
-            var bootstrap = UnityEngine.Object.FindObjectOfType<Tritone.Unity.TritoneBootstrap>();
-            if (bootstrap != null)
-                UnityEngine.Object.Destroy(bootstrap.gameObject);
-            SceneManager.LoadScene("SampleHub");
         }
 
         private static RectTransform Rect(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
@@ -437,6 +434,7 @@ namespace AfterHours.UI
         {
             if (mRoot != null) UnityEngine.Object.Destroy(mRoot);
             mRoot = null;
+            mOwner = null;
             mEcsReadout = null;
         }
     }

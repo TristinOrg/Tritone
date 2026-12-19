@@ -24,7 +24,7 @@ namespace AfterHours.Bootstrap
             base.Awake();
             mAssets = Application.Services.GetRequired<IAssetService>().CreateScope();
             mController = new AfterHoursFeatureLabController(LabId, RunProbe, ResetProbe);
-            mController.Show();
+            mController.ShowFor(this);
         }
 
         protected virtual async void RunProbe()

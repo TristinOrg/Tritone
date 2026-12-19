@@ -20,7 +20,7 @@ namespace AfterHours.Bootstrap
             AfterHoursInputSource.EnsureEventSystem();
             base.Awake();
             mController = new AfterHoursFeatureLabController("DataWorkshop", LoadTable, ResetResult);
-            mController.Show();
+            mController.ShowFor(this);
         }
 
         private void LoadTable()

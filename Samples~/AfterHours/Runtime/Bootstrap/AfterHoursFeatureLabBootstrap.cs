@@ -16,7 +16,7 @@ namespace AfterHours.Bootstrap
         {
             AfterHoursInputSource.EnsureEventSystem();
             mController = new AfterHoursFeatureLabController(mLabId);
-            mController.Show();
+            mController.ShowFor(FindObjectOfType<AfterHoursEcsLabBootstrap>());
         }
 
         private void Update() => mController?.Tick();
