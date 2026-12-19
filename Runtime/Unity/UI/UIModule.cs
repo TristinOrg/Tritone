@@ -27,6 +27,7 @@ namespace Tritone.Unity.UI
 
         // Maps concrete window types to their definitions and runtime state.
         private readonly Dictionary<Type, WindowRecord> mWindows = new();
+        private readonly Dictionary<GameObject, WindowRecord> mInstances = new(ReferenceComparer.Instance);
 
         // Stores the scene UI layer root.
         private readonly UIRoot mRoot;
@@ -69,9 +70,8 @@ namespace Tritone.Unity.UI
 
                 try
                 {
-                    var prefab            = GetWindowPrefab(record);
-                    record.Instance       = CreateWindow(windowType, record.Definition, prefab, out var instanceObject);
-                    record.InstanceObject = instanceObject;
+                    var prefab = GetWindowPrefab(record);
+                    CreateWindow(windowType, record, prefab);
                 }
                 catch
                 {
@@ -228,6 +228,7 @@ namespace Tritone.Unity.UI
                 }
             }
             mWindows.Clear();
+            mInstances.Clear();
             if (mInactiveParent)
                 UnityObjectUtility.Destroy(mInactiveParent.gameObject);
             mInactiveParent = null;
@@ -312,8 +313,7 @@ namespace Tritone.Unity.UI
 
                 if (ownsAsset)
                     record.Prefab = prefab;
-                record.Instance       = CreateWindow(windowType, record.Definition, prefab, out var instanceObject);
-                record.InstanceObject = instanceObject;
+                CreateWindow(windowType, record, prefab);
                 return record.Instance;
             }
             catch
@@ -332,15 +332,12 @@ namespace Tritone.Unity.UI
         /// <summary>
         /// Creates one window instance below its configured layer.
         /// </summary>
-        private IUIWindow CreateWindow(Type windowType,
-                                       WindowDefinition definition,
-                                       GameObject prefab,
-                                       out GameObject instanceObject)
+        private void CreateWindow(Type windowType, WindowRecord record, GameObject prefab)
         {
             if (prefab == null)
                 throw new InvalidOperationException($"Window prefab for {windowType.Name} is null.");
 
-            var parent = mRoot.GetLayer(definition.Layer);
+            var parent = mRoot.GetLayer(record.Definition.Layer);
             var stage  = prefab.activeSelf && typeof(IUICompositionHost).IsAssignableFrom(windowType);
             var instance = Object.Instantiate(prefab, stage ? GetInactiveParent() : parent, false);
             try
@@ -361,8 +358,13 @@ namespace Tritone.Unity.UI
                     instance.transform.SetParent(parent, false);
                 }
 
-                instanceObject = instance;
-                return window;
+                // Remove a stale Unity wrapper when a host destroyed a prior instance.
+                if (!ReferenceEquals(record.InstanceObject, null))
+                    mInstances.Remove(record.InstanceObject);
+                record.Instance       = window;
+                record.InstanceObject = instance;
+                record.View           = instance.GetComponent<UIView>();
+                mInstances.Add(instance, record);
             }
             catch
             {
@@ -392,37 +394,19 @@ namespace Tritone.Unity.UI
             var parent = mRoot.GetLayer(layer);
             var order  = FirstLayerOrder + (int)layer * LayerOrderStride;
             var limit  = order + LayerOrderStride;
-            for (var i = 0; i < parent.childCount; i++)
+            for (int i = 0, count = parent.childCount; i < count; i++)
             {
-                var child = parent.GetChild(i);
-                if (!child.gameObject.activeSelf)
+                var child = parent.GetChild(i).gameObject;
+                if (!child.activeSelf || !mInstances.TryGetValue(child, out var record) ||
+                    record.Definition.Layer != layer)
                     continue;
-                if (!TryGetWindowRecord(child.gameObject, layer))
-                    continue;
-                var view = child.GetComponent<UIView>();
+                var view = record.View;
                 if (!view)
                     continue;
                 view.ApplySortingOrder(ref order, limit);
                 if (order > limit)
                     throw new InvalidOperationException($"UI layer {layer} contains more than {LayerOrderStride} preprocessed sorting nodes.");
             }
-        }
-
-        /// <summary>
-        /// Checks whether one root object is an instantiated window assigned to the requested layer.
-        /// </summary>
-        /// <param name="instanceObject">The candidate root object.</param>
-        /// <param name="layer">The expected logical layer.</param>
-        /// <returns>True when a matching window record exists; otherwise, false.</returns>
-        private bool TryGetWindowRecord(GameObject instanceObject, EUILayer layer)
-        {
-            foreach (var pair in mWindows)
-            {
-                var record = pair.Value;
-                if (record.Definition.Layer == layer && record.InstanceObject == instanceObject)
-                    return true;
-            }
-            return false;
         }
 
         /// <summary>
@@ -459,8 +443,11 @@ namespace Tritone.Unity.UI
 
             var instance         = record.Instance;
             var instanceObject   = record.InstanceObject;
+            if (!ReferenceEquals(instanceObject, null))
+                mInstances.Remove(instanceObject);
             record.Instance       = null;
             record.InstanceObject = null;
+            record.View           = null;
             try
             {
                 if (instanceObject != null)
@@ -533,6 +520,7 @@ namespace Tritone.Unity.UI
 
             // Stores the Unity object used for destruction-safe null checks.
             internal GameObject InstanceObject;
+            internal UIView View;
 
             // Stores one shared asynchronous open operation.
             internal WindowOpenOperation OpenOperation;
