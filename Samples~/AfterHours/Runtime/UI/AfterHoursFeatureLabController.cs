@@ -66,16 +66,17 @@ namespace AfterHours.UI
             Text(Rect("Eyebrow", header, new Vector2(0.025f, 0.65f), new Vector2(0.9f, 0.95f), Vector2.zero, Vector2.zero),
                  "TRITONE", 15, Signal, TextAnchor.MiddleLeft, true);
             Text(Rect("Title", header, new Vector2(0.025f, 0.22f), new Vector2(0.9f, 0.70f), Vector2.zero, Vector2.zero),
-                 Title(), 32, Paper, TextAnchor.MiddleLeft, true);
+                 mFeature?.Title(mLocale) ?? mLabId, 32, Paper, TextAnchor.MiddleLeft, true);
 
             var body = Rect("Guide", background, new Vector2(0.055f, 0.2f), new Vector2(0.945f, 0.75f), Vector2.zero, Vector2.zero);
             body.gameObject.AddComponent<Image>().color = Card;
             var visual = CreateVisual(body);
             float guideEdge = visual ? 0.51f : 0.96f;
             Text(Rect("Purpose", body, new Vector2(0.035f, 0.65f), new Vector2(guideEdge, 0.96f), Vector2.zero, Vector2.zero),
-                 mFeature?.Summary(mLocale) ?? Purpose(), 18, Paper, TextAnchor.MiddleLeft, true);
+                 mFeature?.Summary(mLocale) ?? mLabId, 18, Paper, TextAnchor.MiddleLeft, true);
             var directions = Text(Rect("Try", body, new Vector2(0.035f, 0.39f), new Vector2(guideEdge, 0.64f), Vector2.zero, Vector2.zero),
-                                  mFeature?.Prerequisite(mLocale) ?? Directions(), 16, Muted, TextAnchor.UpperLeft);
+                                  Localized("Expected", "预期结果", "期待する結果") + "\n" + mFeature?.Expected(mLocale),
+                                  16, Muted, TextAnchor.UpperLeft);
             directions.resizeTextForBestFit = true;
             directions.resizeTextMinSize = 12;
             directions.resizeTextMaxSize = 16;
@@ -100,9 +101,7 @@ namespace AfterHours.UI
             back.onClick.AddListener(ReturnToHub);
             Text(buttonRect, Localized("BACK TO SAMPLE HUB", "返回示例目录", "サンプル一覧へ戻る"), 14, Ink, TextAnchor.MiddleCenter, true);
             Text(Rect("Help", footer, new Vector2(0.02f, 0.12f), new Vector2(0.68f, 0.88f), Vector2.zero, Vector2.zero),
-                 Localized("Use the Hub at any time to switch labs. Optional profiles list their setup requirements there.",
-                           "可随时返回目录切换实验室；可选配置的前置条件已标在目录中。",
-                           "Hub からいつでも別のラボへ移動できます。任意プロファイルの要件は一覧に記載されています。"),
+                 mFeature?.Prerequisite(mLocale) ?? string.Empty,
                  13, Muted, TextAnchor.MiddleLeft);
         }
 
@@ -268,7 +267,7 @@ namespace AfterHours.UI
             var runRect = Rect("Run Demo", body, new Vector2(0.035f, 0.025f), new Vector2(0.48f, 0.14f), Vector2.zero, Vector2.zero);
             runRect.gameObject.AddComponent<Image>().color = Signal;
             runRect.gameObject.AddComponent<Button>().onClick.AddListener(() => mRunDemo?.Invoke());
-            Text(runRect, mFeature?.ActionLabel(mLocale) ?? DemoLabel(), 13, Ink, TextAnchor.MiddleCenter, true);
+            Text(runRect, mFeature?.ActionLabel(mLocale) ?? mLabId, 13, Ink, TextAnchor.MiddleCenter, true);
 
             var resetRect = Rect("Reset Demo", body, new Vector2(0.52f, 0.025f), new Vector2(0.96f, 0.14f), Vector2.zero, Vector2.zero);
             resetRect.gameObject.AddComponent<Image>().color = Panel;
@@ -281,7 +280,7 @@ namespace AfterHours.UI
             var readoutRect = Rect("Entity Readout", body, new Vector2(0.035f, 0.15f), new Vector2(0.96f, 0.30f), Vector2.zero, Vector2.zero);
             mEcsReadout = Text(readoutRect, Localized("SCENE WORLD / STARTING...", "场景 World / 正在启动…", "Scene World / 起動中…"),
                                12, Signal, TextAnchor.MiddleLeft, true);
-            ActionButton(body, "Spawn Entity", Localized("+ SPAWN SIGNAL", "+ 生成信号实体", "+ Signal Entity"),
+            ActionButton(body, "Spawn Entity", mFeature?.ActionLabel(mLocale) ?? mLabId,
                          AfterHours.Modules.AfterHoursEcsLabWorld.Spawn,
                          new Vector2(0.47f, 0.025f), new Vector2(0.69f, 0.14f));
             ActionButton(body, "Reset World", Localized("RESET WORLD", "重置 World", "World をリセット"),
@@ -296,90 +295,6 @@ namespace AfterHours.UI
             rect.gameObject.AddComponent<Image>().color = Signal;
             rect.gameObject.AddComponent<Button>().onClick.AddListener(callback);
             Text(rect, caption, 12, Ink, TextAnchor.MiddleCenter, true);
-        }
-
-        private string Title() => mFeature?.Title(mLocale) ?? Localized(
-            mLabId == "TimerLab" ? "Timer Lab" : mLabId == "EcsLab" ? "ECS Lab" :
-            mLabId == "UiLab" ? "UI Lab" : mLabId == "DataWorkshop" ? "Typed Tables" :
-            mLabId == "ContentWorkshop" ? "Content Update" : mLabId == "AddressablesDesk" ? "Addressables" :
-            mLabId == "BundleDesk" ? "AssetBundle" : mLabId == "NetworkDesk" ? "Network" : mLabId,
-            mLabId == "TimerLab" ? "计时器演示" : mLabId == "EcsLab" ? "ECS 实验室" :
-            mLabId == "UiLab" ? "UI 实验室" : mLabId == "DataWorkshop" ? "类型化数据表" :
-            mLabId == "ContentWorkshop" ? "内容更新" : mLabId == "AddressablesDesk" ? "Addressables" :
-            mLabId == "BundleDesk" ? "AssetBundle" : mLabId == "NetworkDesk" ? "网络" : mLabId,
-            mLabId == "TimerLab" ? "Timer デモ" : mLabId == "EcsLab" ? "ECS ラボ" :
-            mLabId == "UiLab" ? "UI ラボ" : mLabId == "DataWorkshop" ? "型付き Table" :
-            mLabId == "ContentWorkshop" ? "Content Update" : mLabId == "AddressablesDesk" ? "Addressables" :
-            mLabId == "BundleDesk" ? "AssetBundle" : mLabId == "NetworkDesk" ? "Network" : mLabId);
-
-        private string Purpose()
-        {
-            switch (mLabId)
-            {
-                case "EcsLab": return Localized("This scene owns a real Tritone Scene World. Spawn markers, watch the query count and system pulse update, then reset or leave the scene to release the world.",
-                    "本场景运行真实的 Tritone Scene World。生成标记后观察查询数量和系统脉冲变化；也可重置，或离开场景释放 World。",
-                    "このシーンは Tritone の Scene World を所有します。Marker を生成して Query 件数と System Pulse を確認し、リセットまたはシーン終了で World を解放します。");
-                case "UiLab": return Localized("This scene starts Tritone UI on its own. Open the sample window, inspect its popup layer and generated view, then close or reopen it here.",
-                    "本场景独立启动 Tritone UI。打开示例窗口，查看 Popup 层和生成 View，再在本场景关闭或重开。",
-                    "このシーンは Tritone UI を単独で起動します。サンプル Window を開き、Popup Layer と生成 View を確認して閉じるか再表示します。");
-                case "DataWorkshop": return Localized("Load one typed Clue table through Tritone. The result shows the row count and first generated row.",
-                    "通过 Tritone 加载一张类型化 Clue 表。结果会显示行数和第一条生成数据。",
-                    "Tritone で型付き Clue Table を読み込みます。行数と最初の生成 Row が表示されます。");
-                case "AddressablesDesk": return Localized("Load the clue text through Addressables.", "通过 Addressables 加载线索文本。", "Addressables で手がかりのテキストを読み込みます。");
-                case "BundleDesk": return Localized("Load the clue text through AssetBundle.", "通过 AssetBundle 加载线索文本。", "AssetBundle で手がかりのテキストを読み込みます。");
-                case "ContentWorkshop": return Localized("Check and apply one local content update. If the host is unavailable, the result explains what to start.", "检查并应用一次本地内容更新；如果服务未启动，结果会提示下一步。", "ローカル Content Update を 1 回確認・適用します。Host が未起動の場合は必要な操作を表示します。");
-                case "NetworkDesk": return Localized("Send one generated CaseStatus message to the optional loopback relay.", "向可选的本机回环 Relay 发送一条生成的 CaseStatus 消息。", "生成済み CaseStatus Message を任意の Loopback Relay に 1 件送信します。");
-                default: return Localized("Run one Tritone timer and watch its callback arrive. Reset cancels the pending timer.",
-                    "运行一个 Tritone 计时器并观察回调；重置会取消等待中的计时器。",
-                    "Tritone Timer を 1 つ実行し Callback を確認します。リセットすると待機中の Timer をキャンセルします。");
-            }
-        }
-
-        private string Directions()
-        {
-            switch (mLabId)
-            {
-                case "EcsLab": return Localized("1. Two sample EvidenceMarker entities are seeded on entry.\n2. Click + SPAWN SIGNAL; the live entity count increases and SignalPresentationSystem advances the pulse.\n3. Click RESET WORLD to destroy every lab entity.\n4. Return to the Hub and re-enter to see a fresh scene-owned world.\n\nComponent: EvidenceMarkerComponent\nSystem: SignalPresentationSystem",
-                    "1. 进入场景时会创建两个 EvidenceMarker 实体。\n2. 点击「+ 生成信号实体」；实体数量增加，SignalPresentationSystem 推进脉冲值。\n3. 点击「重置 World」销毁本实验室的所有实体。\n4. 返回目录并重新进入，观察重新创建的场景 World。\n\n组件：EvidenceMarkerComponent\n系统：SignalPresentationSystem",
-                    "1. 入場時に EvidenceMarker Entity が 2 つ生成されます。\n2. 「+ Signal Entity」を押すと Entity 数と SignalPresentationSystem の Pulse が変化します。\n3. 「World をリセット」でラボ内の Entity をすべて破棄します。\n4. Hub に戻って再入場し、新しい Scene World を確認します。\n\nComponent: EvidenceMarkerComponent\nSystem: SignalPresentationSystem");
-                case "UiLab": return Localized("1. Click OPEN WINDOW.\n2. Read the sample window and notice it is placed on Tritone's Popup layer.\n3. Close it with its own button, then click OPEN WINDOW again.\n4. Return to the Hub when finished.",
-                    "1. 点击 OPEN WINDOW。\n2. 查看示例窗口，并留意它位于 Tritone 的 Popup 层。\n3. 用窗口自己的按钮关闭，再次点击 OPEN WINDOW。\n4. 完成后返回目录。",
-                    "1. OPEN WINDOW をクリックします。\n2. サンプル Window を確認し、Tritone の Popup Layer に配置されていることを見ます。\n3. Window 内のボタンで閉じ、もう一度 OPEN WINDOW を押します。\n4. 終了したら Hub に戻ります。");
-                case "DataWorkshop": return Localized("1. Click LOAD TABLE.\n2. Tritone reads Resources/Tables/clues.json into the generated ClueRow type.\n3. Read the row count and first row in the result.\n4. Click LOAD TABLE again to repeat, or Reset to clear the result.",
-                    "1. 点击 LOAD TABLE。\n2. Tritone 将 Resources/Tables/clues.json 读取为生成的 ClueRow 类型。\n3. 查看结果里的行数和第一条数据。\n4. 可再次加载，或重置清除结果。",
-                    "1. LOAD TABLE をクリックします。\n2. Tritone が Resources/Tables/clues.json を生成済み ClueRow 型に読み込みます。\n3. 結果に表示される行数と最初の Row を確認します。\n4. 再読込またはリセットで結果を消去します。");
-                case "AddressablesDesk":
-                case "BundleDesk": return Localized(
-                    "1. Click LOAD ASSET.\n2. Check the clue name and character count.\n3. Reset to release the resource.",
-                    "1. 点击「加载资源」。\n2. 查看线索名称和字符数。\n3. 重置以释放资源。",
-                    "1.「Asset を読込」を押します。\n2. 名前と文字数を確認します。\n3. リセットで解放します。");
-                case "ContentWorkshop": return Localized(
-                    "1. Click CHECK UPDATE.\n2. Watch the download progress.\n3. Check the active version.",
-                    "1. 点击「检查更新」。\n2. 观察下载进度。\n3. 查看更新后的生效版本。",
-                    "1.「更新を確認」を押します。\n2. ダウンロードの進捗を確認します。\n3. 適用されたバージョンを確認します。");
-                case "NetworkDesk": return Localized(
-                    "1. Click SEND REQUEST.\n2. Follow CaseStatus to the local relay.\n3. Check the reply and case ID.",
-                    "1. 点击「发送请求」。\n2. 观察 CaseStatus 发往本机服务。\n3. 查看回复和案件编号。",
-                    "1.「Request を送信」を押します。\n2. CaseStatus の送信を確認します。\n3. 返信とケース ID を確認します。");
-                default: return Localized("1. Click RUN TIMER.\n2. The status changes to waiting, then reports when Tritone fires the one-shot timer.\n3. Click RESET to cancel a pending timer and return to Ready.\n4. Use Back to Hub to choose another feature.",
-                    "1. 点击 RUN TIMER。\n2. 状态先显示等待，Tritone 触发一次性计时器后会显示结果。\n3. 点击 RESET 取消等待中的计时器并回到 Ready。\n4. 用 Back to Hub 选择其他功能。",
-                    "1. RUN TIMER をクリックします。\n2. 待機表示の後、Tritone の One-shot Timer が実行された結果が表示されます。\n3. RESET で待機中の Timer をキャンセルして Ready に戻します。\n4. Back to Hub から別の機能を選びます。");
-            }
-        }
-
-        private string DemoLabel()
-        {
-            switch (mLabId)
-            {
-                case "EcsLab": return Localized("+ SPAWN SIGNAL", "+ 生成信号实体", "+ Signal Entity");
-                case "UiLab": return Localized("OPEN WINDOW", "打开窗口", "Window を開く");
-                case "DataWorkshop": return Localized("LOAD TABLE", "加载数据表", "Table を読込");
-                case "AddressablesDesk":
-                case "BundleDesk": return Localized("LOAD ASSET", "加载资源", "Asset を読込");
-                case "ContentWorkshop": return Localized("CHECK UPDATE", "检查更新", "更新を確認");
-                case "NetworkDesk": return Localized("SEND REQUEST", "发送请求", "Request を送信");
-                default: return Localized("RUN TIMER", "运行计时器", "Timer を実行");
-            }
         }
 
         private string ReadyText() => mLabId == "EcsLab"
@@ -426,8 +341,7 @@ namespace AfterHours.UI
 
         private static string Localized(string english, string chinese, string japanese)
         {
-            string locale = AfterHoursFeatureCatalog.CurrentLocale;
-            return locale == "zh-CN" ? chinese : locale == "ja-JP" ? japanese : english;
+            return AfterHoursFeatureCatalog.Localize(english, chinese, japanese);
         }
 
         public void Dispose()

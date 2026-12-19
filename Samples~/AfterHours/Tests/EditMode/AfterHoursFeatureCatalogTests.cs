@@ -26,6 +26,9 @@ namespace AfterHours.Tests
                     continue;
 
                 var name = Path.GetFileNameWithoutExtension(feature.ScenePath);
+                Assert.That(feature.ExpectedEn, Is.Not.Empty, name);
+                Assert.That(feature.ExpectedZh, Is.Not.Empty, name);
+                Assert.That(feature.ExpectedJa, Is.Not.Empty, name);
                 Assert.That(feature.ActionEn, Is.Not.Empty, name);
                 Assert.That(feature.ActionZh, Is.Not.Empty, name);
                 Assert.That(feature.ActionJa, Is.Not.Empty, name);

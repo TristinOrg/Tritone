@@ -28,6 +28,9 @@ namespace AfterHours.Models
             public string PrerequisiteEn;
             public string PrerequisiteZh;
             public string PrerequisiteJa;
+            public string ExpectedEn;
+            public string ExpectedZh;
+            public string ExpectedJa;
             public string ScenePath;
             public string EditorMenuPath;
             public string ActionEn;
@@ -38,6 +41,7 @@ namespace AfterHours.Models
             public string Title(string locale) => Localize(locale, TitleEn, TitleZh, TitleJa);
             public string Summary(string locale) => Localize(locale, SummaryEn, SummaryZh, SummaryJa);
             public string Prerequisite(string locale) => Localize(locale, PrerequisiteEn, PrerequisiteZh, PrerequisiteJa);
+            public string Expected(string locale) => Localize(locale, ExpectedEn, ExpectedZh, ExpectedJa);
             public string ActionLabel(string locale) => Localize(locale, ActionEn, ActionZh, ActionJa);
         }
 
