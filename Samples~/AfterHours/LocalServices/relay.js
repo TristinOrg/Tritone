@@ -133,18 +133,39 @@ function handleMessage(client, payload) {
 }
 
 function handleConnection(socket) {
-  const client = { socket, pending: Buffer.alloc(0), ready: false, protocol: null };
+  const client = { socket, ready: false, protocol: null };
+  // Keep one partial header or payload. Contiguous frames can be read directly.
+  let length = 0;
+  let pending = null;
+  let filled = 0;
   console.log(`CONNECT ${socket.remoteAddress}:${socket.remotePort}`);
   socket.on("data", (chunk) => {
     try {
-      client.pending = Buffer.concat([client.pending, chunk]);
-      while (client.pending.length >= 4) {
-        const length = client.pending.readInt32LE(0);
-        if (length <= 0 || length > 1024 * 1024) throw new Error("frame length outside allowed range");
-        if (client.pending.length < 4 + length) break;
-        const payload = client.pending.subarray(4, 4 + length);
-        client.pending = client.pending.subarray(4 + length);
-        handleMessage(client, payload);
+      let offset = 0;
+      while (offset < chunk.length) {
+        const size = length || 4;
+        const count = Math.min(size - filled, chunk.length - offset);
+        let bytes;
+        if (count === size) {
+          bytes = chunk.subarray(offset, offset + size);
+          offset += size;
+        } else {
+          if (!pending) pending = Buffer.allocUnsafe(size);
+          chunk.copy(pending, filled, offset, offset + count);
+          offset += count;
+          filled += count;
+          if (filled < size) break;
+          bytes = pending;
+          pending = null;
+          filled = 0;
+        }
+        if (length === 0) {
+          length = bytes.readInt32LE(0);
+          if (length <= 0 || length > 1024 * 1024) throw new Error("frame length outside allowed range");
+        } else {
+          handleMessage(client, bytes);
+          length = 0;
+        }
       }
     } catch (error) {
       console.error(`PROTOCOL ERROR ${error.message}`);
@@ -157,7 +178,7 @@ function handleConnection(socket) {
 
 const server = net.createServer(handleConnection);
 server.listen(port, host, () => {
-  console.log(`After Hours local relay listening on ${host}:${port}`);
+  console.log(`After Hours local relay listening on ${host}:${server.address().port}`);
   console.log(`Protocol ${protocol.id} v${protocol.major}.${protocol.minor} / ${protocol.fingerprint}`);
   console.log("Press Ctrl+C to stop. This teaching relay binds to loopback only.");
 });
