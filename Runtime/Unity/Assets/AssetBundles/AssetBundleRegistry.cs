@@ -73,62 +73,14 @@ namespace Tritone.Unity.Assets.AssetBundles
         }
 
         /// <summary>
-        /// Validates every reference, precomputes dependency order, and seals this registry.
+        /// Seals this registry only after validating every reference.
         /// </summary>
         internal AssetBundleRegistrySnapshot CreateSnapshot()
         {
             ThrowIfSealed();
-            Dictionary<string, string[]> loadOrders = new(mBundles.Count, StringComparer.Ordinal);
-            Dictionary<string, byte> states         = new(mBundles.Count, StringComparer.Ordinal);
-            List<string> path                       = new(mBundles.Count);
-            List<string> order                      = new();
-            foreach (var pair in mBundles)
-            {
-                order.Clear();
-                BuildLoadOrder(pair.Key, states, path, order);
-                loadOrders.Add(pair.Key, order.ToArray());
-                states.Clear();
-                path.Clear();
-            }
-
-            foreach (var pair in mAssets)
-            {
-                if (!mBundles.ContainsKey(pair.Value.BundleName))
-                    throw new InvalidOperationException($"Asset '{pair.Key}' references missing bundle '{pair.Value.BundleName}'.");
-            }
-
+            AssetBundleRegistrySnapshot snapshot = new(mBundles, mAssets);
             mSealed = true;
-            return new AssetBundleRegistrySnapshot(mBundles, mAssets, loadOrders);
-        }
-
-        /// <summary>
-        /// Recursively builds one dependency-first order and rejects dependency cycles.
-        /// </summary>
-        private void BuildLoadOrder(string bundleName,
-                                    Dictionary<string, byte> states,
-                                    List<string> path,
-                                    List<string> order)
-        {
-            if (!mBundles.TryGetValue(bundleName, out var definition))
-                throw new InvalidOperationException($"AssetBundle dependency '{bundleName}' is not registered.");
-            if (states.TryGetValue(bundleName, out var state))
-            {
-                if (state == 2)
-                    return;
-                if (state == 1)
-                {
-                    path.Add(bundleName);
-                    throw new InvalidOperationException($"AssetBundle dependency cycle detected: {string.Join(" -> ", path)}.");
-                }
-            }
-
-            states[bundleName] = 1;
-            path.Add(bundleName);
-            for (int i = 0, cnt = definition.Dependencies.Length; i < cnt; i++)
-                BuildLoadOrder(definition.Dependencies[i], states, path, order);
-            path.RemoveAt(path.Count - 1);
-            states[bundleName] = 2;
-            order.Add(bundleName);
+            return snapshot;
         }
 
         /// <summary>
@@ -222,21 +174,30 @@ namespace Tritone.Unity.Assets.AssetBundles
         private readonly Dictionary<string, AssetDefinition> mAssets;
 
         /// <summary>
-        /// Stores dependency-first unique bundle orders by root bundle.
+        /// Caches dependency-first orders only for requested root bundles.
         /// </summary>
-        private readonly Dictionary<string, string[]> mLoadOrders;
+        private readonly Dictionary<string, string[]> mLoadOrders = new(StringComparer.Ordinal);
 
         /// <summary>
-        /// Initializes one immutable registry snapshot.
+        /// Validates the entire graph once, including bundles without asset addresses.
         /// </summary>
         internal AssetBundleRegistrySnapshot(Dictionary<string, BundleDefinition> bundles,
-                                             Dictionary<string, AssetDefinition> assets,
-                                             Dictionary<string, string[]> loadOrders)
+                                             Dictionary<string, AssetDefinition> assets)
         {
             // The registry forbids mutation after a successful snapshot.
-            mBundles    = bundles;
-            mAssets     = assets;
-            mLoadOrders = loadOrders;
+            mBundles = bundles;
+            mAssets  = assets;
+
+            Dictionary<string, bool> completed = new(mBundles.Count, StringComparer.Ordinal);
+            List<(BundleDefinition Bundle, int NextDependency)> path = new();
+            foreach (var bundleName in mBundles.Keys)
+                Visit(bundleName, completed, path);
+
+            foreach (var pair in mAssets)
+            {
+                if (!mBundles.ContainsKey(pair.Value.BundleName))
+                    throw new InvalidOperationException($"Asset '{pair.Key}' references missing bundle '{pair.Value.BundleName}'.");
+            }
         }
 
         /// <summary>
@@ -262,7 +223,66 @@ namespace Tritone.Unity.Assets.AssetBundles
         /// </summary>
         internal string[] GetLoadOrder(string bundleName)
         {
-            return mLoadOrders[bundleName];
+            if (mLoadOrders.TryGetValue(bundleName, out var cached))
+                return cached;
+
+            if (mBundles[bundleName].Dependencies.Length == 0)
+                cached = new[] { bundleName };
+            else
+            {
+                List<string> order = new();
+                Visit(bundleName, new(StringComparer.Ordinal), new(), order);
+                cached = order.ToArray();
+            }
+
+            mLoadOrders.Add(bundleName, cached);
+            return cached;
+        }
+
+        /// <summary>
+        /// Walks dependencies in declaration order, optionally collecting each finished bundle once.
+        /// </summary>
+        private void Visit(string bundleName,
+                           Dictionary<string, bool> completed,
+                           List<(BundleDefinition Bundle, int NextDependency)> path,
+                           List<string> order = null)
+        {
+            Enter(bundleName);
+            while (path.Count > 0)
+            {
+                int last = path.Count - 1;
+                var (bundle, next) = path[last];
+                if (next < bundle.Dependencies.Length)
+                {
+                    path[last] = (bundle, next + 1);
+                    Enter(bundle.Dependencies[next]);
+                    continue;
+                }
+
+                path.RemoveAt(last);
+                completed[bundle.BundleName] = true;
+                order?.Add(bundle.BundleName);
+            }
+
+            void Enter(string name)
+            {
+                if (completed.TryGetValue(name, out var done))
+                {
+                    if (done)
+                        return;
+
+                    // An unfinished bundle is already on the active path.
+                    var cycle = path.ConvertAll(frame => frame.Bundle.BundleName);
+                    cycle.Add(name);
+                    throw new InvalidOperationException($"AssetBundle dependency cycle detected: {string.Join(" -> ", cycle)}.");
+                }
+
+                if (!mBundles.TryGetValue(name, out var definition))
+                    throw new InvalidOperationException($"AssetBundle dependency '{name}' is not registered.");
+
+                completed.Add(name, false);
+                path.Add((definition, 0));
+            }
         }
     }
 }

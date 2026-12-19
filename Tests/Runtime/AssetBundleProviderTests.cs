@@ -87,18 +87,53 @@ namespace Tritone.Tests
         }
 
         /// <summary>
-        /// Verifies that dependency cycles are rejected before any loading starts.
+        /// Verifies that unaddressed bundles still participate in graph validation.
         /// </summary>
+        [TestCase(false, "dependency 'b' is not registered")]
+        [TestCase(true, "dependency cycle detected")]
+        public void Constructor_RejectsInvalidUnusedDependencies(bool cycle, string expected)
+        {
+            var registry = CreateRegistry().AddBundle("a", "a.bundle", "b");
+            if (cycle)
+                registry.AddBundle("b", "b.bundle", "a");
+
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                new AssetBundleAssetProvider(registry, new FakeBundleSource()));
+            StringAssert.Contains(expected, error.Message);
+        }
+
         [Test]
-        public void Constructor_RejectsDependencyCycle()
+        public void GetLoadOrder_HandlesDeepChainsAndReusesTheResult()
+        {
+            const int count = 20_000;
+            AssetBundleRegistry registry = new();
+            for (int i = 0; i < count - 1; i++)
+                registry.AddBundle($"b{i}", $"b{i}.bundle", $"b{i + 1}");
+            registry.AddBundle($"b{count - 1}", "leaf.bundle");
+
+            var snapshot = registry.CreateSnapshot();
+            var order    = snapshot.GetLoadOrder("b0");
+
+            Assert.AreEqual(count, order.Length);
+            Assert.AreEqual($"b{count - 1}", order[0]);
+            Assert.AreEqual("b0", order[count - 1]);
+            Assert.AreSame(order, snapshot.GetLoadOrder("b0"));
+        }
+
+        [Test]
+        public void GetLoadOrder_VisitsSharedDependenciesOnceInDeclaredBranchOrder()
         {
             AssetBundleRegistry registry = new();
-            registry.AddBundle("a", "a.bundle", "b")
-                    .AddBundle("b", "b.bundle", "a")
-                    .AddAsset("Data/Test", "a", "Assets/Test.asset");
+            registry.AddBundle("shared", "shared.bundle")
+                    .AddBundle("left", "left.bundle", "shared")
+                    .AddBundle("icons", "icons.bundle")
+                    .AddBundle("right", "right.bundle", "shared", "icons")
+                    .AddBundle("ui", "ui.bundle", "right", "left", "right")
+                    .AddBundle("menu", "menu.bundle", "left", "right");
 
-            Assert.Throws<InvalidOperationException>(() =>
-                new AssetBundleAssetProvider(registry, new FakeBundleSource()));
+            var snapshot = registry.CreateSnapshot();
+            CollectionAssert.AreEqual(new[] { "shared", "icons", "right", "left", "ui" }, snapshot.GetLoadOrder("ui"));
+            CollectionAssert.AreEqual(new[] { "shared", "left", "icons", "right", "menu" }, snapshot.GetLoadOrder("menu"));
         }
 
         [Test]

@@ -302,7 +302,7 @@ namespace Tritone.Unity.Assets.AssetBundles
     internal readonly struct AssetBundleLease
     {
         /// <summary>
-        /// Stores the immutable precomputed bundle order.
+        /// Stores the cached dependency-first bundle order.
         /// </summary>
         internal readonly string[] LoadOrder;
 
