@@ -12,6 +12,24 @@ namespace Tritone.Kernel.Tests
     public sealed class TweenTests
     {
         [Test]
+        public void CancelAll_HandlesCompletedCancelledAndReusedSlots()
+        {
+            using var application = CreateApplication(out var tweens);
+            var completed = 0;
+            var first = tweens.Delay(0, () => completed++);
+            var second = tweens.Delay(5, () => completed++);
+            Update(application, 1, 1);
+            Assert.IsFalse(tweens.IsActive(first));
+            Assert.IsTrue(tweens.Cancel(second));
+            tweens.Delay(0, () => completed++);
+            tweens.CancelAll();
+            Update(application, 1, 1);
+            tweens.Delay(0, () => completed++);
+            Update(application, 1, 1);
+            Assert.AreEqual(2, completed);
+        }
+
+        [Test]
         public void Update_StepLimitDoesNotStarveOtherSequencesOrDirectTweens()
         {
             using var application = new GameApplicationBuilder().UseTweens(maxStepsPerUpdate: 1).Build();

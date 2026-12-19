@@ -10,7 +10,7 @@ namespace Tritone.Tweening
     internal sealed class TweenScope : ITweenScope
     {
         // Stores active handles for complete owner cleanup.
-        private readonly List<TweenHandle> mHandles = new(8);
+        private readonly HashSet<TweenHandle> mHandles = new();
 
         // Stores the shared scheduler module.
         private TweenModule mModule;
@@ -84,7 +84,7 @@ namespace Tritone.Tweening
         {
             if (mModule == null || !mModule.Cancel(this, handle))
                 return false;
-            Remove(handle);
+            mHandles.Remove(handle);
             return true;
         }
 
@@ -101,8 +101,8 @@ namespace Tritone.Tweening
         {
             if (mModule == null)
                 return;
-            for (int i = mHandles.Count - 1; i >= 0; i--)
-                mModule.Cancel(this, mHandles[i]);
+            foreach (var handle in mHandles)
+                mModule.Cancel(this, handle);
             mHandles.Clear();
         }
 
@@ -120,23 +120,7 @@ namespace Tritone.Tweening
         /// </summary>
         internal void OnCompleted(TweenHandle handle)
         {
-            Remove(handle);
-        }
-
-        /// <summary>
-        /// Removes one handle by compact swap removal.
-        /// </summary>
-        private void Remove(TweenHandle handle)
-        {
-            for (int i = mHandles.Count - 1; i >= 0; i--)
-            {
-                if (mHandles[i] != handle)
-                    continue;
-                var lastIndex = mHandles.Count - 1;
-                mHandles[i] = mHandles[lastIndex];
-                mHandles.RemoveAt(lastIndex);
-                return;
-            }
+            mHandles.Remove(handle);
         }
 
         /// <summary>

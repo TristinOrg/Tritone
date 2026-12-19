@@ -182,6 +182,14 @@ namespace Tritone.Tweening
         /// <inheritdoc />
         public void Update(in FrameTime time)
         {
+            if (mIndices.Count == 0)
+            {
+                mHighWaterMark = 0;
+                mFreeCount     = 0;
+                mNextScanIndex = 0;
+                return;
+            }
+
             mUpdateVersion++;
             if (mUpdateVersion == 0)
                 mUpdateVersion++;
