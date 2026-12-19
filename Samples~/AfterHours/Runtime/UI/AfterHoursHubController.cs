@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using AfterHours.Models;
+using static AfterHours.Models.AfterHoursFeatureCatalog;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -19,6 +20,7 @@ namespace AfterHours.UI
 
         private GameObject mRoot;
         private Text mStatus;
+        private readonly List<Action<string>> mLanguageBindings = new();
         private string mLocale;
 
         public void Show()
@@ -46,17 +48,21 @@ namespace AfterHours.UI
             AddLanguageOption(header, "简体中文", "zh-CN", 0.79f);
             AddLanguageOption(header, "日本語", "ja-JP", 0.89f);
             var title = Rect("Title", header, new Vector2(0.025f, 0.42f), new Vector2(0.7f, 0.92f), Vector2.zero, Vector2.zero);
-            Text(title, Localized("Explore the whole toolkit", "完整探索 Tritone", "Tritone の機能を体験"), 34, Paper, TextAnchor.MiddleLeft, true);
+            var titleLabel = Text(title, string.Empty, 34, Paper, TextAnchor.MiddleLeft, true);
             var subtitle = Rect("Subtitle", header, new Vector2(0.027f, 0.08f), new Vector2(0.87f, 0.4f), Vector2.zero, Vector2.zero);
-            Text(subtitle, Localized("Small, independent demos. Choose one feature, try one action, see one result.",
-                                     "独立的小型演示：选择一个功能，点一次操作，直接看结果。",
-                                     "独立した小さなデモです。機能を選び、操作を 1 回試して結果を確認します。"), 16, Muted, TextAnchor.MiddleLeft);
+            var subtitleLabel = Text(subtitle, string.Empty, 16, Muted, TextAnchor.MiddleLeft);
 
             var footer = Rect("Footer", background, new Vector2(0.055f, 0.035f), new Vector2(0.945f, 0.09f), Vector2.zero, Vector2.zero);
             footer.gameObject.AddComponent<Image>().color = Panel;
-            mStatus = Text(footer, Localized("Choose a card to launch a scene or open its Editor workflow.",
-                                             "选择卡片进入场景，或查看对应的编辑器工作流。",
-                                             "カードからシーンまたは Editor の作業手順を開きます。"), 14, Muted, TextAnchor.MiddleLeft);
+            mStatus = Text(footer, string.Empty, 14, Muted, TextAnchor.MiddleLeft);
+            mLanguageBindings.Add(_ =>
+            {
+                titleLabel.text = Localize("Explore the whole toolkit", "完整探索 Tritone", "Tritone の機能を体験");
+                subtitleLabel.text = Localize("Choose a feature, try one action and see the result.",
+                                              "选择一个功能，点一次操作，直接看结果。",
+                                              "機能を選び、操作を 1 回試して結果を確認します。");
+                mStatus.text = Localize("Choose a card to launch its scene.", "选择卡片进入对应场景。", "カードを選んでシーンを開きます。");
+            });
 
             var scrollRect = new GameObject("Feature Index", typeof(RectTransform), typeof(Image), typeof(ScrollRect)).GetComponent<ScrollRect>();
             scrollRect.transform.SetParent(background, false);
@@ -83,6 +89,7 @@ namespace AfterHours.UI
             scrollRect.viewport = viewport;
             scrollRect.content = content;
             Populate(content, catalog.Features);
+            RefreshLabels();
             Canvas.ForceUpdateCanvases();
             scrollRect.verticalNormalizedPosition = 1f;
         }
@@ -91,10 +98,16 @@ namespace AfterHours.UI
         {
             var option = Rect("Language - " + locale, header, new Vector2(left, 0.65f),
                               new Vector2(left + 0.095f, 0.94f), Vector2.zero, Vector2.zero);
-            bool selected = mLocale == locale;
-            option.gameObject.AddComponent<Image>().color = selected ? Card : Color.clear;
+            var image = option.gameObject.AddComponent<Image>();
             option.gameObject.AddComponent<Button>().onClick.AddListener(() => ChangeLanguage(locale));
-            Text(option, label, 15, selected ? Signal : Paper, TextAnchor.MiddleCenter, selected);
+            var caption = Text(option, label, 15, Paper, TextAnchor.MiddleCenter);
+            mLanguageBindings.Add(current =>
+            {
+                bool selected = current == locale;
+                image.color = selected ? Card : Color.clear;
+                caption.color = selected ? Signal : Paper;
+                caption.fontStyle = selected ? FontStyle.Bold : FontStyle.Normal;
+            });
         }
 
         private void ChangeLanguage(string locale)
@@ -102,10 +115,15 @@ namespace AfterHours.UI
             if (mLocale == locale)
                 return;
 
-            mRoot.SetActive(false);
-            Dispose();
-            AfterHoursFeatureCatalog.SetLocale(locale);
-            Show();
+            mLocale = locale;
+            SetLocale(locale);
+            RefreshLabels();
+        }
+
+        private void RefreshLabels()
+        {
+            foreach (var refresh in mLanguageBindings)
+                refresh(mLocale);
         }
 
         private void Populate(Transform content, IReadOnlyList<AfterHoursFeatureCatalog.Feature> features)
@@ -130,7 +148,9 @@ namespace AfterHours.UI
                 var group = groups[groupId];
                 var heading = Rect("Group - " + groupId, content, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0f, 34f));
                 heading.gameObject.AddComponent<LayoutElement>().preferredHeight = 34f;
-                Text(heading, group[0].GroupTitle(mLocale).ToUpperInvariant(), 16, Signal, TextAnchor.MiddleLeft, true);
+                var groupLabel = Text(heading, string.Empty, 16, Signal, TextAnchor.MiddleLeft, true);
+                var first = group[0];
+                mLanguageBindings.Add(locale => groupLabel.text = first.GroupTitle(locale).ToUpperInvariant());
                 foreach (var feature in group)
                     CreateCard(content, feature);
             }
@@ -151,32 +171,33 @@ namespace AfterHours.UI
             action.onClick.AddListener(() => Open(feature));
 
             var titleRect = Rect("Title", card, new Vector2(0.025f, 0.57f), new Vector2(0.78f, 0.93f), Vector2.zero, Vector2.zero);
-            Text(titleRect, feature.Title(mLocale), 18, Paper, TextAnchor.MiddleLeft, true);
+            var title = Text(titleRect, string.Empty, 18, Paper, TextAnchor.MiddleLeft, true);
             var summaryRect = Rect("Summary", card, new Vector2(0.027f, 0.25f), new Vector2(0.79f, 0.59f), Vector2.zero, Vector2.zero);
-            Text(summaryRect, feature.Summary(mLocale), 13, Muted, TextAnchor.MiddleLeft);
+            var summary = Text(summaryRect, string.Empty, 13, Muted, TextAnchor.MiddleLeft);
             var prerequisiteRect = Rect("Prerequisite", card, new Vector2(0.027f, 0.04f), new Vector2(0.78f, 0.26f), Vector2.zero, Vector2.zero);
-            Text(prerequisiteRect, feature.Prerequisite(mLocale), 11, Signal, TextAnchor.MiddleLeft);
+            var prerequisite = Text(prerequisiteRect, string.Empty, 11, Signal, TextAnchor.MiddleLeft);
             var routeRect = Rect("Route", card, new Vector2(0.80f, 0.1f), new Vector2(0.97f, 0.9f), Vector2.zero, Vector2.zero);
-            Text(routeRect, Localized("OPEN ↗", "打开 ↗", "開く ↗"), 12, Signal, TextAnchor.MiddleCenter, true);
+            var route = Text(routeRect, string.Empty, 12, Signal, TextAnchor.MiddleCenter, true);
+            mLanguageBindings.Add(locale =>
+            {
+                title.text = feature.Title(locale);
+                summary.text = feature.Summary(locale);
+                prerequisite.text = feature.Prerequisite(locale);
+                route.text = Localize("OPEN ↗", "打开 ↗", "開く ↗");
+            });
         }
 
         private void Open(AfterHoursFeatureCatalog.Feature feature)
         {
-            if (!string.IsNullOrWhiteSpace(feature.ScenePath))
+            int sceneIndex = SceneUtility.GetBuildIndexByScenePath(feature.ScenePath);
+            if (sceneIndex < 0)
             {
-                int sceneIndex = SceneUtility.GetBuildIndexByScenePath(feature.ScenePath);
-                if (sceneIndex < 0)
-                {
-                    SetStatus(Localized("Register the scenes with Tritone / After Hours / Open Sample Hub.",
-                                        "请运行 Tritone / After Hours / Open Sample Hub 来注册场景。",
-                                        "Tritone / After Hours / Open Sample Hub でシーンを登録してください。"));
-                    return;
-                }
-                SceneManager.LoadScene(sceneIndex);
+                SetStatus(Localize("Register the scenes with Tritone / After Hours / Open Sample Hub.",
+                                   "请运行 Tritone / After Hours / Open Sample Hub 来注册场景。",
+                                   "Tritone / After Hours / Open Sample Hub でシーンを登録してください。"));
                 return;
             }
-
-            SetStatus(feature.Title(mLocale) + "  /  " + Localized("Open this Editor menu:", "请在 Unity 菜单中打开：", "次の Editor メニューを開いてください：") + " " + feature.EditorMenuPath);
+            SceneManager.LoadScene(sceneIndex);
         }
 
         private void SetStatus(string value)
@@ -206,6 +227,7 @@ namespace AfterHours.UI
         {
             var rect = Rect("Text", parent, Vector2.zero, Vector2.one, new Vector2(10f, 2f), new Vector2(-10f, -2f));
             var text = rect.gameObject.AddComponent<Text>();
+            text.raycastTarget = false;
             text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.text = value;
             text.fontSize = size;
@@ -217,17 +239,12 @@ namespace AfterHours.UI
             return text;
         }
 
-        private static string Localized(string english, string chinese, string japanese)
-        {
-            string locale = AfterHoursFeatureCatalog.CurrentLocale;
-            return locale == "zh-CN" ? chinese : locale == "ja-JP" ? japanese : english;
-        }
-
         public void Dispose()
         {
             if (mRoot != null) UnityEngine.Object.Destroy(mRoot);
             mRoot = null;
             mStatus = null;
+            mLanguageBindings.Clear();
         }
     }
 }
