@@ -11,6 +11,17 @@ namespace Tritone.Kernel.Tests
     /// </summary>
     public sealed class TweenTests
     {
+        [Test]
+        public void Build_CopiesSequenceOnceAndIsolatesItFromFutureChanges()
+        {
+            var builder = new TweenSequenceBuilder().AppendDelay(1.0);
+            var first = builder.Build();
+            var second = builder.AppendDelay(2.0).Build();
+
+            Assert.AreEqual(1, first.Count);
+            Assert.AreEqual(2, second.Count);
+        }
+
         /// <summary>
         /// Verifies linear interpolation reaches the exact target and completes once.
         /// </summary>

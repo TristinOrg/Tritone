@@ -12,13 +12,16 @@ namespace Tritone.Tweening
         /// Initializes one immutable sequence from copied steps.
         /// </summary>
         /// <param name="steps">The non-empty sequence steps.</param>
-        public TweenSequence(params TweenStep[] steps)
+        public TweenSequence(params TweenStep[] steps) : this((ICollection<TweenStep>)steps) { }
+
+        internal TweenSequence(ICollection<TweenStep> steps)
         {
             if (steps == null)
                 throw new ArgumentNullException(nameof(steps));
-            if (steps.Length == 0)
+            if (steps.Count == 0)
                 throw new ArgumentException("A tween sequence requires at least one step.", nameof(steps));
-            Steps = (TweenStep[])steps.Clone();
+            Steps = new TweenStep[steps.Count];
+            steps.CopyTo(Steps, 0);
         }
 
         /// <summary>Gets the number of sequence steps.</summary>
@@ -64,7 +67,7 @@ namespace Tritone.Tweening
         /// <summary>Builds an immutable reusable sequence.</summary>
         public TweenSequence Build()
         {
-            return new TweenSequence(mSteps.ToArray());
+            return new TweenSequence(mSteps);
         }
     }
 }
