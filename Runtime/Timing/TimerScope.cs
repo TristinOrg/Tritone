@@ -44,6 +44,9 @@ namespace Tritone.Timing
                                             Action callback,
                                             ETimerTimeMode timeMode = ETimerTimeMode.Scaled)
         {
+            if (interval <= 0.0)
+                throw new ArgumentOutOfRangeException(nameof(interval));
+
             return SetInternal(key, interval, interval, callback, timeMode);
         }
 
@@ -111,9 +114,10 @@ namespace Tritone.Timing
             if (!key.IsValid)
                 throw new ArgumentException("A timer key must contain an integer or a non-empty string.", nameof(key));
 
-            CancelTimer(key);
             var handle = mTimerModule.SetTimer(this, key, delay, interval, callback, timeMode);
-            mTimers.Add(key, handle);
+            if (mTimers.TryGetValue(key, out var previous))
+                mTimerModule.CancelTimer(this, previous);
+            mTimers[key] = handle;
             return handle;
         }
 

@@ -11,6 +11,20 @@ namespace Tritone.Kernel.Tests
     public sealed class TimerTests
     {
         [Test]
+        public void SetTimer_InvalidReplacementLeavesExistingTimerActive()
+        {
+            using var application = CreateApplication(out var timers);
+            var count = 0;
+            timers.SetTimer(1, 0, () => count++);
+            Assert.Throws<ArgumentOutOfRangeException>(() => timers.SetRepeatedTimer(1, 0, () => { }));
+            Assert.Throws<ArgumentOutOfRangeException>(() => timers.SetTimer(1, double.NaN, () => { }));
+            Assert.Throws<ArgumentNullException>(() => timers.SetTimer(1, 1, null));
+
+            Update(application, 1, 1);
+            Assert.AreEqual(1, count);
+        }
+
+        [Test]
         public void Dispose_CancelsAllOwnedTimersWhenHeapEntriesMoveUp()
         {
             using var application = CreateApplication(out var owner);
