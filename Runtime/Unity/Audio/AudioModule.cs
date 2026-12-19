@@ -194,11 +194,18 @@ namespace Tritone.Unity.Audio
         /// <inheritdoc />
         protected override void OnStop()
         {
-            StopMusic();
-            foreach (var pair in mSounds)
+            // ModuleBase releases the owned asset scope after OnStop, even if a provider fails.
+            mMusicRequestId++;
+            mMusicClip = null;
+            if (mMusicSource != null)
             {
-                pair.Value.Source.Stop();
-                ReleaseAsset(pair.Value.Clip);
+                mMusicSource.Stop();
+                mMusicSource.clip = null;
+            }
+            foreach (var playback in mSounds.Values)
+            {
+                playback.Source.Stop();
+                playback.Source.clip = null;
             }
             mSounds.Clear();
             mAvailableSources.Clear();

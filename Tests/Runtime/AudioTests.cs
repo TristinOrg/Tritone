@@ -44,6 +44,20 @@ namespace Tritone.Tests
             application.Stop();
         }
 
+        [Test]
+        public void Stop_DetachesAllClipsEvenWhenAnAssetReleaseFails()
+        {
+            AudioAssetProvider provider = new() { FailFirstRelease = true };
+            using var app = new GameApplicationBuilder().UseAssets(provider).UseAudio().Build();
+            app.Start();
+            var audio = app.Services.GetRequired<IAudioService>();
+            audio.PlayMusic("Music");
+            audio.PlaySound("Sound");
+            Assert.Throws<AggregateException>(app.Stop);
+            Assert.AreEqual(2, provider.ReleaseCount);
+            Assert.IsNull(GameObject.Find("Tritone.Audio"));
+        }
+
         /// <summary>
         /// Verifies normalized volume validation.
         /// </summary>
@@ -69,6 +83,7 @@ namespace Tritone.Tests
         {
             // Gets the number of released clip references.
             internal int ReleaseCount { get; private set; }
+            internal bool FailFirstRelease { get; set; }
 
             /// <inheritdoc />
             public object Load(string path, Type assetType)
@@ -87,6 +102,8 @@ namespace Tritone.Tests
             {
                 ReleaseCount++;
                 UnityEngine.Object.DestroyImmediate((AudioClip)asset);
+                if (FailFirstRelease && ReleaseCount == 1)
+                    throw new InvalidOperationException("Test audio release failed.");
             }
         }
     }
