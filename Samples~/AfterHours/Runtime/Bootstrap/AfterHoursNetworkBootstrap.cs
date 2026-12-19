@@ -77,7 +77,6 @@ namespace AfterHours.Bootstrap
             {
                 await mNetwork.DisconnectAsync();
                 ResetVisual();
-                SetResult("Disconnected. Start the local relay before retrying.");
             }
             catch (System.Exception exception)
             {

@@ -306,8 +306,8 @@ namespace AfterHours.UI
                 case "DataWorkshop": return Localized("Load one typed Clue table through Tritone. The result shows the row count and first generated row.",
                     "通过 Tritone 加载一张类型化 Clue 表。结果会显示行数和第一条生成数据。",
                     "Tritone で型付き Clue Table を読み込みます。行数と最初の生成 Row が表示されます。");
-                case "AddressablesDesk": return Localized("Load the sample clue asset through the Addressables profile. Build Addressables content first.", "先构建 Addressables 内容，再通过 Addressables 配置加载示例线索资源。", "Addressables Content を構築してから、Addressables Profile 経由で Clue Asset を読み込みます。");
-                case "BundleDesk": return Localized("Load the sample clue asset through the AssetBundle profile. Build the local bundle first.", "先构建本地 Bundle，再通过 AssetBundle 配置加载示例线索资源。", "ローカル Bundle を構築してから、AssetBundle Profile 経由で Clue Asset を読み込みます。");
+                case "AddressablesDesk": return Localized("Load the clue text through Addressables.", "通过 Addressables 加载线索文本。", "Addressables で手がかりのテキストを読み込みます。");
+                case "BundleDesk": return Localized("Load the clue text through AssetBundle.", "通过 AssetBundle 加载线索文本。", "AssetBundle で手がかりのテキストを読み込みます。");
                 case "ContentWorkshop": return Localized("Check and apply one local content update. If the host is unavailable, the result explains what to start.", "检查并应用一次本地内容更新；如果服务未启动，结果会提示下一步。", "ローカル Content Update を 1 回確認・適用します。Host が未起動の場合は必要な操作を表示します。");
                 case "NetworkDesk": return Localized("Send one generated CaseStatus message to the optional loopback relay.", "向可选的本机回环 Relay 发送一条生成的 CaseStatus 消息。", "生成済み CaseStatus Message を任意の Loopback Relay に 1 件送信します。");
                 default: return Localized("Run one Tritone timer and watch its callback arrive. Reset cancels the pending timer.",
@@ -329,10 +329,19 @@ namespace AfterHours.UI
                 case "DataWorkshop": return Localized("1. Click LOAD TABLE.\n2. Tritone reads Resources/Tables/clues.json into the generated ClueRow type.\n3. Read the row count and first row in the result.\n4. Click LOAD TABLE again to repeat, or Reset to clear the result.",
                     "1. 点击 LOAD TABLE。\n2. Tritone 将 Resources/Tables/clues.json 读取为生成的 ClueRow 类型。\n3. 查看结果里的行数和第一条数据。\n4. 可再次加载，或重置清除结果。",
                     "1. LOAD TABLE をクリックします。\n2. Tritone が Resources/Tables/clues.json を生成済み ClueRow 型に読み込みます。\n3. 結果に表示される行数と最初の Row を確認します。\n4. 再読込またはリセットで結果を消去します。");
-                case "AddressablesDesk": return Localized("1. Build content with Tritone → After Hours → Build Addressables Lab Content.\n2. Click LOAD ASSET.\n3. Confirm the clue JSON loaded through the Addressables provider.\n4. Reset to release the asset scope.", "1. 运行 Tritone → After Hours → Build Addressables Lab Content。\n2. 点击 LOAD ASSET。\n3. 确认线索 JSON 由 Addressables Provider 加载。\n4. 重置以释放资源作用域。", "1. Tritone → After Hours → Build Addressables Lab Content を実行します。\n2. LOAD ASSET を押します。\n3. Addressables Provider 経由で Clue JSON が読み込まれたことを確認します。\n4. Reset で Asset Scope を解放します。");
-                case "BundleDesk": return Localized("1. Run Prepare Provider Labs, then Build Local Bundle and Update Manifest.\n2. Click LOAD ASSET.\n3. Confirm the clue JSON loaded through the AssetBundle provider.\n4. Reset to release the asset scope.", "1. 运行 Prepare Provider Labs，再运行 Build Local Bundle and Update Manifest。\n2. 点击 LOAD ASSET。\n3. 确认线索 JSON 由 AssetBundle Provider 加载。\n4. 重置以释放资源作用域。", "1. Prepare Provider Labs、続けて Build Local Bundle and Update Manifest を実行します。\n2. LOAD ASSET を押します。\n3. AssetBundle Provider 経由で Clue JSON が読み込まれたことを確認します。\n4. Reset で Asset Scope を解放します。");
-                case "ContentWorkshop": return Localized("1. Run Prepare Provider Labs and Build Local Bundle and Update Manifest.\n2. Start LocalServices/content-host.js with Node.js.\n3. Click CHECK UPDATE and watch the status.\n4. Stop the host or return to Hub when done.", "1. 运行 Prepare Provider Labs 和 Build Local Bundle and Update Manifest。\n2. 使用 Node.js 启动 LocalServices/content-host.js。\n3. 点击 CHECK UPDATE 并观察状态。\n4. 完成后停止服务或返回目录。", "1. Prepare Provider Labs と Build Local Bundle and Update Manifest を実行します。\n2. Node.js で LocalServices/content-host.js を起動します。\n3. CHECK UPDATE を押して状態を確認します。\n4. 終了後 Host を停止するか Hub に戻ります。");
-                case "NetworkDesk": return Localized("1. Run node LocalServices/relay.js.\n2. Click SEND REQUEST.\n3. Tritone connects to 127.0.0.1:27831 and sends a generated CaseStatus message.\n4. Reset disconnects; no remote server is used.", "1. 运行 node LocalServices/relay.js。\n2. 点击 SEND REQUEST。\n3. Tritone 连接 127.0.0.1:27831 并发送生成的 CaseStatus 消息。\n4. 重置会断开连接；不会访问远程服务器。", "1. node LocalServices/relay.js を起動します。\n2. SEND REQUEST を押します。\n3. Tritone が 127.0.0.1:27831 に接続し、生成済み CaseStatus Message を送信します。\n4. Reset で切断します。外部サーバーは使用しません。");
+                case "AddressablesDesk":
+                case "BundleDesk": return Localized(
+                    "1. Click LOAD ASSET.\n2. Check the clue name and character count.\n3. Reset to release the resource.",
+                    "1. 点击「加载资源」。\n2. 查看线索名称和字符数。\n3. 重置以释放资源。",
+                    "1.「Asset を読込」を押します。\n2. 名前と文字数を確認します。\n3. リセットで解放します。");
+                case "ContentWorkshop": return Localized(
+                    "1. Click CHECK UPDATE.\n2. Watch the download progress.\n3. Check the active version.",
+                    "1. 点击「检查更新」。\n2. 观察下载进度。\n3. 查看更新后的生效版本。",
+                    "1.「更新を確認」を押します。\n2. ダウンロードの進捗を確認します。\n3. 適用されたバージョンを確認します。");
+                case "NetworkDesk": return Localized(
+                    "1. Click SEND REQUEST.\n2. Follow CaseStatus to the local relay.\n3. Check the reply and case ID.",
+                    "1. 点击「发送请求」。\n2. 观察 CaseStatus 发往本机服务。\n3. 查看回复和案件编号。",
+                    "1.「Request を送信」を押します。\n2. CaseStatus の送信を確認します。\n3. 返信とケース ID を確認します。");
                 default: return Localized("1. Click RUN TIMER.\n2. The status changes to waiting, then reports when Tritone fires the one-shot timer.\n3. Click RESET to cancel a pending timer and return to Ready.\n4. Use Back to Hub to choose another feature.",
                     "1. 点击 RUN TIMER。\n2. 状态先显示等待，Tritone 触发一次性计时器后会显示结果。\n3. 点击 RESET 取消等待中的计时器并回到 Ready。\n4. 用 Back to Hub 选择其他功能。",
                     "1. RUN TIMER をクリックします。\n2. 待機表示の後、Tritone の One-shot Timer が実行された結果が表示されます。\n3. RESET で待機中の Timer をキャンセルして Ready に戻します。\n4. Back to Hub から別の機能を選びます。");
@@ -356,13 +365,7 @@ namespace AfterHours.UI
 
         private string ReadyText() => mLabId == "EcsLab"
             ? Localized("SCENE WORLD / READY", "场景 World / 就绪", "Scene World / Ready")
-            : mLabId == "ContentWorkshop"
-                ? Localized("READY / start the optional local content host.", "就绪 / 请先启动可选的本地内容服务。", "準備完了 / 任意のローカル Content Host を起動してください。")
-                : mLabId == "AddressablesDesk" || mLabId == "BundleDesk"
-                    ? Localized("READY / build this profile's content first.", "就绪 / 请先构建此配置的内容。", "準備完了 / 先に Profile の Content を構築してください。")
-                    : mLabId == "NetworkDesk"
-                        ? Localized("READY / start the optional local relay.", "就绪 / 请先启动可选的本地 Relay。", "準備完了 / 任意のローカル Relay を起動してください。")
-                        : Localized("READY / choose the highlighted action.", "就绪 / 点击高亮按钮。", "準備完了 / 強調表示のボタンを押してください。");
+            : Localized("READY / choose the highlighted action.", "就绪 / 点击高亮按钮。", "準備完了 / 強調表示のボタンを押してください。");
 
         private void ReturnToHub()
         {

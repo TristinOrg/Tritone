@@ -39,7 +39,7 @@ namespace AfterHours.Bootstrap
             }
             catch (Exception exception)
             {
-                mController?.SetResult("ASSET LOAD FAILED / Build this provider's sample content first.\n" + exception.Message);
+                mController?.SetResult("ASSET LOAD FAILED / Check the Unity Console for provider setup errors.\n" + exception.Message);
             }
         }
 
@@ -48,7 +48,6 @@ namespace AfterHours.Bootstrap
             mAssets?.Dispose();
             mAssets = Application.Services.GetRequired<IAssetService>().CreateScope();
             mController?.ResetResult();
-            mController?.SetResult("READY / Build this profile's sample content, then click Load Asset.");
         }
 
         protected void SetResult(string value) => mController?.SetResult(value);

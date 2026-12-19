@@ -46,7 +46,6 @@ namespace AfterHours.Bootstrap
         protected override void ResetProbe()
         {
             ResetVisual();
-            SetResult("READY / Start the optional local content host, then click Check Update.");
         }
     }
 }
