@@ -19,6 +19,8 @@ jobs:
       - name: Validate package
         shell: pwsh
         run: ./.ci/Validate-Package.ps1
+      - name: Test the sample relay and content host
+        run: node --test .ci/AfterHoursServices.test.js
 
   tests:
     name: ${{ matrix.name }} tests
