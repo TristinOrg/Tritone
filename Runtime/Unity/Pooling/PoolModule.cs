@@ -77,6 +77,7 @@ namespace Tritone.Unity.Pooling
         /// </summary>
         internal T Rent<T>(PoolScope owner) where T : class, new()
         {
+            ThrowIfStopped();
             var objectType = typeof(T);
             if (!mObjectPools.TryGetValue(objectType, out var pool))
             {
@@ -85,6 +86,11 @@ namespace Tritone.Unity.Pooling
             }
 
             var instance = (T)pool.Rent();
+            if (mStopped || owner.IsDisposed)
+            {
+                pool.Return(instance);
+                throw new ObjectDisposedException(nameof(PoolScope));
+            }
             mActiveObjects.Add(instance, (pool, owner));
             owner.Track(instance);
             return instance;
@@ -95,7 +101,7 @@ namespace Tritone.Unity.Pooling
         /// </summary>
         internal bool Return(PoolScope owner, object instance)
         {
-            if (instance == null ||
+            if (mStopped || instance == null ||
                 !mActiveObjects.TryGetValue(instance, out var rental) ||
                 !ReferenceEquals(owner, rental.Owner))
                 return false;
@@ -111,6 +117,7 @@ namespace Tritone.Unity.Pooling
         /// </summary>
         internal T Spawn<T>(PoolScope owner, T prefab, object parent) where T : class
         {
+            ThrowIfStopped();
             if (prefab is not Object unityPrefab || unityPrefab == null)
                 throw new ArgumentException("Spawn requires a Unity GameObject or Component prefab.", nameof(prefab));
             if (unityPrefab is not GameObject && unityPrefab is not Component)
@@ -131,7 +138,15 @@ namespace Tritone.Unity.Pooling
                 throw new InvalidOperationException("A Unity instance ID collision was detected between prefab pools.");
 
             var pooledInstance = pool.Spawn(parent as Transform);
-            var instance       = (T)pooledInstance.Value;
+            if (mStopped || owner.IsDisposed)
+            {
+                if (mStopped)
+                    UnityObjectUtility.Destroy(pooledInstance.GameObject);
+                else
+                    pool.Despawn(pooledInstance);
+                throw new ObjectDisposedException(nameof(PoolScope));
+            }
+            var instance = (T)pooledInstance.Value;
             mActivePrefabs.Add(instance, (pool, owner, pooledInstance));
             owner.Track(instance);
             return instance;
@@ -142,7 +157,7 @@ namespace Tritone.Unity.Pooling
         /// </summary>
         internal bool Despawn(PoolScope owner, object instance)
         {
-            if (instance == null ||
+            if (mStopped || instance == null ||
                 !mActivePrefabs.TryGetValue(instance, out var rental) ||
                 !ReferenceEquals(owner, rental.Owner))
                 return false;
@@ -163,6 +178,12 @@ namespace Tritone.Unity.Pooling
                 owner.Untrack(instance);
         }
 
+        private void ThrowIfStopped()
+        {
+            if (mStopped)
+                throw new ObjectDisposedException(nameof(PoolModule));
+        }
+
         /// <summary>
         /// Releases every active and inactive pooled object.
         /// </summary>
@@ -173,6 +194,7 @@ namespace Tritone.Unity.Pooling
             foreach (var rental in mActivePrefabs.Values)
             {
                 var instance = rental.Instance;
+                rental.Owner.Untrack(instance.Value);
                 if (instance.GameObject == null)
                     continue;
                 for (int i = 0, cnt = instance.Callbacks.Length; i < cnt; i++)
@@ -183,6 +205,7 @@ namespace Tritone.Unity.Pooling
                 pair.Value.Clear();
             foreach (var pair in mActiveObjects)
             {
+                pair.Value.Owner.Untrack(pair.Key);
                 if (pair.Key is IPoolable poolable)
                     poolable.OnDespawn();
             }

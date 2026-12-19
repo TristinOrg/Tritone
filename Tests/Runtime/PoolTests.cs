@@ -1,3 +1,4 @@
+using System;
 using NUnit.Framework;
 using Tritone.Kernel;
 using Tritone.Pooling;
@@ -115,6 +116,20 @@ namespace Tritone.Tests
             Object.DestroyImmediate(elementObject);
             Object.DestroyImmediate(prefabObject);
             Object.DestroyImmediate(bootstrapObject);
+        }
+
+        [Test]
+        public void Stop_BlocksOldScopesAndReturnsEachRentalOnce()
+        {
+            using var app = CreateApplication(out _);
+            var scope = app.Services.GetRequired<IPoolService>().CreateScope();
+            var data = scope.Rent<PoolTestData>();
+            app.Stop();
+            Assert.Throws<ObjectDisposedException>(() => scope.Rent<PoolTestData>());
+            Assert.Throws<ObjectDisposedException>(() => scope.Spawn<GameObject>(null));
+            Assert.IsFalse(scope.Return(data));
+            scope.Dispose();
+            Assert.AreEqual(1, data.DespawnCount);
         }
 
         [Test]
