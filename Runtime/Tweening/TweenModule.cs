@@ -259,7 +259,7 @@ namespace Tritone.Tweening
                                      ref int remainingSteps)
         {
             var id = mEntries[index].Id;
-            while (remainingSteps > 0 && IsSame(index, id))
+            while (remainingSteps > 0 && IsSame(index, id) && !mEntries[index].Paused)
             {
                 var entry = mEntries[index];
                 var steps = entry.Sequence.Steps;
@@ -316,6 +316,7 @@ namespace Tritone.Tweening
                     }
                     if (!IsSame(index, id))
                         return;
+                    entry.Paused = mEntries[index].Paused;
                 }
 
                 if (!complete)

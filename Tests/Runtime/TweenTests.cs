@@ -12,6 +12,30 @@ namespace Tritone.Kernel.Tests
     public sealed class TweenTests
     {
         [Test]
+        public void Sequence_PausingFromSetterOrCallbackStopsAtCurrentStep()
+        {
+            using var application = CreateApplication(out var tweens);
+            TweenHandle handle = default;
+            var callbacks = 0;
+            handle = tweens.Play(new TweenSequence(
+                TweenStep.Tween(0, 1, 0.5, _ => tweens.Pause(handle)),
+                TweenStep.Call(() => tweens.Pause(handle)),
+                TweenStep.Call(() => callbacks++)));
+
+            Update(application, 1, 1);
+            Assert.IsTrue(tweens.IsPaused(handle));
+            Assert.AreEqual(0, callbacks);
+            tweens.Resume(handle);
+            Update(application, 1, 1);
+            Assert.IsTrue(tweens.IsPaused(handle));
+            Assert.AreEqual(0, callbacks);
+            tweens.Resume(handle);
+            Update(application, 1, 1);
+            Assert.AreEqual(1, callbacks);
+            Assert.IsFalse(tweens.IsActive(handle));
+        }
+
+        [Test]
         public void Build_CopiesSequenceOnceAndIsolatesItFromFutureChanges()
         {
             var builder = new TweenSequenceBuilder().AppendDelay(1.0);
