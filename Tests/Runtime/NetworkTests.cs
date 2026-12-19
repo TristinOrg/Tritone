@@ -112,6 +112,11 @@ namespace Tritone.Tests
             transport.SendTask = blocked.Task;
             var second = service.RequestAsync(new TestRequest(), timeout, default);
             application.Stop();
+
+            // Unity can schedule the continuations on a worker. Require cancellation
+            // before either the send completes or the configured timeout expires.
+            var requests = Task.WhenAll(first, second);
+            Assert.AreEqual(0, Task.WaitAny(new Task[] { requests }, TimeSpan.FromSeconds(2)));
             Assert.IsTrue(first.IsCanceled);
             Assert.IsTrue(second.IsCanceled);
             blocked.SetResult(true);
