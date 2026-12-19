@@ -43,7 +43,6 @@ namespace AfterHours.UI
         {
             mGame = game ?? throw new ArgumentNullException(nameof(game));
             mEvents = events ?? throw new ArgumentNullException(nameof(events));
-            mTextScale = game.GetTextScale();
             mTranscriptBinding = events.TranscriptAdded.Bind(AddTranscript);
             mScreenBinding = events.ScreenChanged.Bind(_ => mRenderedRevision = -1);
             Render(true);
@@ -106,6 +105,7 @@ namespace AfterHours.UI
             if (!force && mRenderedRevision == mGame.Revision)
                 return;
             mRenderedRevision = mGame.Revision;
+            mTextScale = mGame.GetTextScale();
             Clear(Root.Normal);
             var shell = Panel(Root.Normal, "Night Office / Interface", Ink, Vector2.zero, Vector2.one,
                               new Vector2(30f, 24f), new Vector2(-30f, -24f));
@@ -353,7 +353,7 @@ namespace AfterHours.UI
                   new Vector2(0.08f, 0.41f), new Vector2(0.3f, 0.49f), Vector2.zero, Vector2.zero);
             Button(sheet.transform, "Smaller text", "A−", () => mGame.SetTextScale(mTextScale - 0.1f),
                    new Vector2(0.36f, 0.4f), new Vector2(0.48f, 0.5f), false);
-            Label(sheet.transform, "scale value", $"{mTextScale:0.0}×", 15, Ink, TextAnchor.MiddleCenter,
+            Label(sheet.transform, "scale value", $"{mTextScale:0.0#}×", 15, Ink, TextAnchor.MiddleCenter,
                   new Vector2(0.49f, 0.4f), new Vector2(0.58f, 0.5f), Vector2.zero, Vector2.zero);
             Button(sheet.transform, "Larger text", "A+", () => mGame.SetTextScale(mTextScale + 0.1f),
                    new Vector2(0.59f, 0.4f), new Vector2(0.71f, 0.5f), false);
