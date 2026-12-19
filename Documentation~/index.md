@@ -18,7 +18,7 @@ https://github.com/TristinOrg/Tritone.git
 For a reproducible production project, append a release tag:
 
 ```text
-https://github.com/TristinOrg/Tritone.git#&lt;release-tag&gt;
+https://github.com/TristinOrg/Tritone.git#v0.2.0
 ```
 
 ## Minimal setup
@@ -26,8 +26,11 @@ https://github.com/TristinOrg/Tritone.git#&lt;release-tag&gt;
 Create a `TritoneBootstrap` subclass and register the required modules:
 
 ```csharp
+using Tritone.Dispatching;
 using Tritone.Kernel;
+using Tritone.Timing;
 using Tritone.Unity;
+using Tritone.Unity.Assets;
 
 public sealed class GameBootstrap : TritoneBootstrap
 {
@@ -36,7 +39,7 @@ public sealed class GameBootstrap : TritoneBootstrap
         builder.UseMainThreadDispatcher();
         builder.UseAddressableAssets();
         builder.UseTimers();
-        builder.AddModule(new GameModule());
+        // Register your own modules here after their services.
     }
 }
 ```
