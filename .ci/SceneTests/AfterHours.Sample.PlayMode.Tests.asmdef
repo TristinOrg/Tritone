@@ -1,0 +1,12 @@
+{
+  "name": "AfterHours.Sample.PlayMode.Tests",
+  "rootNamespace": "AfterHours.Tests.PlayMode",
+  "references": [
+    "AfterHours.Sample.Runtime",
+    "Tritone.Unity",
+    "Tritone.Kernel",
+    "Unity.ugui"
+  ],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}
