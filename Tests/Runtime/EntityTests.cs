@@ -186,6 +186,10 @@ namespace Tritone.Kernel.Tests
             Assert.AreNotSame(firstWorld, second.World);
             Assert.Throws<ObjectDisposedException>(() => firstWorld.Create());
             Assert.IsFalse(firstWorld.IsAlive(firstEntity));
+            Assert.AreNotEqual(firstEntity, second.Entity);
+            Assert.IsFalse(second.World.IsAlive(firstEntity));
+            Assert.IsFalse(second.World.Destroy(persistentEntity));
+            Assert.IsTrue(second.World.IsAlive(second.Entity));
             application.Stop();
         }
 

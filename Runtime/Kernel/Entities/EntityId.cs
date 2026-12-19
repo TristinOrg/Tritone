@@ -10,13 +10,17 @@ namespace Tritone.Entities
         /// <summary>
         /// Initializes one entity identifier.
         /// </summary>
+        /// <param name="worldId">The owning world identifier.</param>
         /// <param name="index">The zero-based world slot index.</param>
         /// <param name="generation">The positive slot generation.</param>
-        internal EntityId(int index, int generation)
+        internal EntityId(int worldId, int index, int generation)
         {
+            WorldId    = worldId;
             Index      = index;
             Generation = generation;
         }
+
+        internal int WorldId { get; }
 
         /// <summary>
         /// Gets the zero-based world slot index.
@@ -31,7 +35,7 @@ namespace Tritone.Entities
         /// <inheritdoc />
         public bool Equals(EntityId other)
         {
-            return Index == other.Index && Generation == other.Generation;
+            return WorldId == other.WorldId && Index == other.Index && Generation == other.Generation;
         }
 
         /// <inheritdoc />
@@ -45,7 +49,7 @@ namespace Tritone.Entities
         {
             unchecked
             {
-                return (Index * 397) ^ Generation;
+                return ((WorldId * 397) ^ Index) * 397 ^ Generation;
             }
         }
 

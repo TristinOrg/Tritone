@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Tritone.Kernel;
 
 namespace Tritone.Entities
@@ -9,6 +10,10 @@ namespace Tritone.Entities
     /// </summary>
     public sealed class EntityWorld : IDisposable
     {
+        // Keep entity identifiers value-only without retaining a disposed world.
+        private static int sNextWorldId;
+        private readonly int mWorldId = Interlocked.Increment(ref sNextWorldId);
+
         // Maps explicitly registered component types to typed dense stores.
         private readonly Dictionary<Type, IComponentStore> mStores;
 
@@ -93,7 +98,7 @@ namespace Tritone.Entities
                 mGenerations[index] = 1;
             mAlive[index] = true;
             Count++;
-            return new EntityId(index, mGenerations[index]);
+            return GetEntityId(index);
         }
 
         /// <summary>
@@ -125,7 +130,8 @@ namespace Tritone.Entities
         /// <returns>True when the slot and generation are active; otherwise, false.</returns>
         public bool IsAlive(EntityId entity)
         {
-            return entity.Index >= 0 &&
+            return entity.WorldId == mWorldId &&
+                   entity.Index >= 0 &&
                    entity.Index < mNextIndex &&
                    mAlive[entity.Index] &&
                    mGenerations[entity.Index] == entity.Generation;
@@ -258,7 +264,7 @@ namespace Tritone.Entities
         /// <returns>The current entity identifier.</returns>
         internal EntityId GetEntityId(int entityIndex)
         {
-            return new EntityId(entityIndex, mGenerations[entityIndex]);
+            return new EntityId(mWorldId, entityIndex, mGenerations[entityIndex]);
         }
 
         /// <summary>
