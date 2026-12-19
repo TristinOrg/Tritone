@@ -331,7 +331,7 @@ namespace Tritone.Entities
         /// Validates one living entity identifier.
         /// </summary>
         /// <param name="entity">The entity identifier to validate.</param>
-        private void Validate(EntityId entity)
+        internal void Validate(EntityId entity)
         {
             ThrowIfDisposed();
             if (!IsAlive(entity))

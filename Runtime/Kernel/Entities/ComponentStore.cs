@@ -112,6 +112,8 @@ namespace Tritone.Entities
         /// <returns>The owning entity slot index.</returns>
         internal int GetEntityIndex(int denseIndex)
         {
+            if ((uint)denseIndex >= (uint)Count)
+                throw new ArgumentOutOfRangeException(nameof(denseIndex));
             return mEntities[denseIndex];
         }
 
@@ -122,6 +124,8 @@ namespace Tritone.Entities
         /// <returns>A reference to the stored component.</returns>
         internal ref T GetAt(int denseIndex)
         {
+            if ((uint)denseIndex >= (uint)Count)
+                throw new ArgumentOutOfRangeException(nameof(denseIndex));
             return ref mComponents[denseIndex];
         }
 

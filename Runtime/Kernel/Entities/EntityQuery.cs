@@ -93,6 +93,12 @@ namespace Tritone.Entities
         /// <returns>True when both components exist; otherwise, false.</returns>
         public bool TryGetEntity(int candidateIndex, out EntityId entity)
         {
+            if ((uint)candidateIndex >= (uint)CandidateCount)
+            {
+                entity = default;
+                return false;
+            }
+
             var entityIndex = mFirst.GetEntityIndex(candidateIndex);
             if (!mSecond.Has(entityIndex))
             {
@@ -110,6 +116,7 @@ namespace Tritone.Entities
         /// <returns>A reference to the first component.</returns>
         public ref T1 GetFirst(EntityId entity)
         {
+            mWorld.Validate(entity);
             return ref mFirst.Get(entity.Index);
         }
 
@@ -120,6 +127,7 @@ namespace Tritone.Entities
         /// <returns>A reference to the second component.</returns>
         public ref T2 GetSecond(EntityId entity)
         {
+            mWorld.Validate(entity);
             return ref mSecond.Get(entity.Index);
         }
     }

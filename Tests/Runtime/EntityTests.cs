@@ -10,6 +10,26 @@ namespace Tritone.Kernel.Tests
     /// </summary>
     public sealed class EntityTests
     {
+        [Test]
+        public void Query_RejectsUnusedCapacityAndRecycledIdentifiers()
+        {
+            using var application = CreateApplication();
+            var world = application.Services.GetRequired<IEntityService>().Application;
+            var single = world.Query<Position>();
+            var pair = world.Query<Position, Velocity>();
+            var stale = world.Create();
+            world.Destroy(stale);
+            var current = world.Create();
+            world.Add(current, new Position());
+            world.Add(current, new Velocity());
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => single.GetComponent(1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => single.GetEntity(1));
+            Assert.IsFalse(pair.TryGetEntity(1, out _));
+            Assert.Throws<InvalidOperationException>(() => pair.GetFirst(stale));
+            Assert.Throws<InvalidOperationException>(() => pair.GetSecond(stale));
+        }
+
         /// <summary>
         /// Verifies destroyed slots are reused with a new generation.
         /// </summary>
