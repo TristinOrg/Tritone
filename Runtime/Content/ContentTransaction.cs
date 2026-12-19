@@ -160,7 +160,7 @@ namespace Tritone.Content
                 return;
             if (File.Exists(GetTransactionPath(CommittedMarker)))
             {
-                Directory.Delete(mSettings.TransactionPath, true);
+                DeleteCommittedTransaction();
                 return;
             }
 
@@ -237,13 +237,34 @@ namespace Tritone.Content
         {
             try
             {
-                if (Directory.Exists(mSettings.TransactionPath))
-                    Directory.Delete(mSettings.TransactionPath, true);
+                DeleteCommittedTransaction();
             }
-            catch
+            catch (IOException)
             {
-                // A committed transaction is safely cleaned during the next update check.
+                // Retry cleanup on the next check, keeping the commit marker until then.
             }
+            catch (UnauthorizedAccessException)
+            {
+                // A temporarily locked backup must not invalidate an installed version.
+            }
+        }
+
+        private void DeleteCommittedTransaction()
+        {
+            // Recursive deletion has no ordering guarantee. Discard all undo records
+            // before the marker so a crash during cleanup cannot undo a committed update.
+            DeleteJournalDirectory(BackupsDirectoryName);
+            DeleteJournalDirectory(CreatedDirectoryName);
+            File.Delete(GetTransactionPath(ManifestBackupFileName));
+            File.Delete(GetTransactionPath(ManifestCreatedMarker));
+            Directory.Delete(mSettings.TransactionPath, true);
+        }
+
+        private void DeleteJournalDirectory(string name)
+        {
+            var path = GetTransactionPath(name);
+            if (Directory.Exists(path))
+                Directory.Delete(path, true);
         }
 
         /// <summary>

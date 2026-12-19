@@ -418,6 +418,24 @@ namespace Tritone.Tests
             provider.Release(asset);
         }
 
+        [Test]
+        public void Recovery_DiscardsUndoRecordsOnlyForCommittedTransactions()
+        {
+            var settings = new ContentUpdateSettings(mRootPath);
+            var installed = CreateManifest("2", "ui.bundle", new byte[] { 2 });
+            File.WriteAllText(settings.ManifestPath, mSerializer.Serialize(installed));
+            File.WriteAllBytes(settings.ResolveBundlePath("ui.bundle"), new byte[] { 2 });
+            var backups = Path.Combine(settings.TransactionPath, "backups");
+            Directory.CreateDirectory(backups);
+            File.WriteAllBytes(Path.Combine(backups, "ui.bundle"), new byte[] { 1 });
+            File.WriteAllText(Path.Combine(settings.TransactionPath, "manifest.backup"), "outdated");
+            File.WriteAllText(Path.Combine(settings.TransactionPath, "committed"), string.Empty);
+
+            Assert.AreEqual("2", settings.LoadInstalledManifest(mSerializer).Version);
+            CollectionAssert.AreEqual(new byte[] { 2 }, File.ReadAllBytes(settings.ResolveBundlePath("ui.bundle")));
+            Assert.IsFalse(Directory.Exists(settings.TransactionPath));
+        }
+
         /// <summary>
         /// Advances one asynchronous test without blocking the Unity synchronization context.
         /// </summary>

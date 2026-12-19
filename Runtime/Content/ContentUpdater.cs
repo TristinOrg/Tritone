@@ -67,9 +67,9 @@ namespace Tritone.Content
                 return new ContentUpdateResult(localManifest, remoteManifest, plan);
             }
 
-            mTransaction.Prepare(remoteManifest);
             try
             {
+                mTransaction.Prepare(remoteManifest);
                 await DownloadAndVerifyAsync(plan, progress, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 Report(progress,
