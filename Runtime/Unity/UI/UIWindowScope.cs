@@ -52,10 +52,22 @@ namespace Tritone.Unity.UI
             if (mUIModule == null)
                 return;
 
-            foreach (var windowType in mWindowTypes)
-                mUIModule.ReleaseWindow(windowType);
-            mWindowTypes.Clear();
+            var module = mUIModule;
             mUIModule = null;
+            CleanupErrors errors = default;
+            foreach (var windowType in mWindowTypes)
+            {
+                try
+                {
+                    module.ReleaseWindow(windowType);
+                }
+                catch (Exception error)
+                {
+                    errors.Add(error);
+                }
+            }
+            mWindowTypes.Clear();
+            errors.ThrowIfAny();
         }
 
         /// <summary>

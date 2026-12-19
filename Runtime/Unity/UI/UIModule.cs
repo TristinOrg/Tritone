@@ -204,8 +204,8 @@ namespace Tritone.Unity.UI
             if (record.OwnerCount > 0)
                 return;
 
-            ReleaseWindow(record);
             mWindows.Remove(windowType);
+            ReleaseWindow(record);
         }
 
         /// <summary>
@@ -214,9 +214,20 @@ namespace Tritone.Unity.UI
         protected override void OnStop()
         {
             mStopped = true;
-            foreach (var pair in mWindows)
-                ReleaseWindow(pair.Value);
+            CleanupErrors errors = default;
+            foreach (var record in mWindows.Values)
+            {
+                try
+                {
+                    ReleaseWindow(record);
+                }
+                catch (Exception error)
+                {
+                    errors.Add(error);
+                }
+            }
             mWindows.Clear();
+            errors.ThrowIfAny();
         }
 
         private void ThrowIfStopped()
@@ -392,6 +403,7 @@ namespace Tritone.Unity.UI
         /// </summary>
         private WindowRecord GetAvailableRecord(Type windowType)
         {
+            ThrowIfStopped();
             var record = GetRecord(windowType);
             if (record.Definition.Lifetime == EUIWindowLifetime.Module && record.OwnerCount == 0)
                 throw new InvalidOperationException($"Window {windowType.Name} is not registered by any active module.");
@@ -422,17 +434,20 @@ namespace Tritone.Unity.UI
             var instanceObject   = record.InstanceObject;
             record.Instance       = null;
             record.InstanceObject = null;
-            if (instanceObject != null)
+            try
             {
-                instanceObject.SetActive(false);
-                if (instance is IUICompositionHost compositionHost)
+                if (instanceObject != null)
                 {
-                    compositionHost.ReleaseComposition();
+                    instanceObject.SetActive(false);
+                    if (instance is IUICompositionHost compositionHost)
+                        compositionHost.ReleaseComposition();
                 }
-                UnityObjectUtility.Destroy(instanceObject);
             }
-
-            ReleaseWindowPrefab(record);
+            finally
+            {
+                UnityObjectUtility.Destroy(instanceObject);
+                ReleaseWindowPrefab(record);
+            }
         }
 
         /// <summary>

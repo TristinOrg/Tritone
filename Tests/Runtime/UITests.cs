@@ -106,6 +106,22 @@ namespace Tritone.Tests
         }
 
         [Test]
+        public void ScopeDisposal_RemovesWindowEvenIfProviderReleaseFails()
+        {
+            using UITestEnvironment environment = new();
+            using var scope = environment.UIService.CreateScope();
+            scope.AddWindow(typeof(UITestWindow), "UI/TestWindow", EUILayer.Normal, EUIWindowLifetime.Module);
+            environment.UIService.OpenWindow(typeof(UITestWindow));
+            environment.Provider.FailRelease = true;
+            Assert.Throws<AggregateException>(scope.Dispose);
+            Assert.DoesNotThrow(scope.Dispose);
+            Assert.AreEqual(0, environment.Root.Normal.childCount);
+
+            using var replacement = environment.UIService.CreateScope();
+            replacement.AddWindow(typeof(UITestWindow), "UI/Changed", EUILayer.Normal, EUIWindowLifetime.Module);
+        }
+
+        [Test]
         public void Stop_BlocksRegistrationAndAllowsLateScopeDisposal()
         {
             using UITestEnvironment environment = new();
@@ -475,6 +491,7 @@ namespace Tritone.Tests
 
         // Gets the number of provider releases.
         internal int ReleaseCount { get; private set; }
+        internal bool FailRelease { get; set; }
 
         /// <summary>
         /// Initializes one provider returning a stable window prefab.
@@ -508,6 +525,8 @@ namespace Tritone.Tests
         public void Release(object asset)
         {
             ReleaseCount++;
+            if (FailRelease)
+                throw new InvalidOperationException("Test UI release failed.");
         }
 
         /// <summary>

@@ -370,14 +370,16 @@ namespace Tritone.Unity.UI
         /// </summary>
         private void ReleaseCompositionActivity()
         {
-            ResolveView().ClearSubViews();
-            mCompositionPoolScope?.Dispose();
+            if (mView)
+                mView.ClearSubViews();
+            var scope = mCompositionPoolScope;
             mCompositionPoolScope = null;
             foreach (var definition in mPanels.Values)
             {
                 definition.Instance       = null;
                 definition.InstanceObject = null;
             }
+            scope?.Dispose();
         }
 
         /// <summary>
@@ -385,9 +387,16 @@ namespace Tritone.Unity.UI
         /// </summary>
         private void ReleaseComposition()
         {
-            ReleaseCompositionActivity();
-            mCompositionAssetScope?.Dispose();
-            mCompositionAssetScope = null;
+            try
+            {
+                ReleaseCompositionActivity();
+            }
+            finally
+            {
+                var scope = mCompositionAssetScope;
+                mCompositionAssetScope = null;
+                scope?.Dispose();
+            }
         }
     }
 }
