@@ -17,7 +17,9 @@ namespace AfterHours.Editor
     {
         private const string SceneFolder = "Assets/AfterHours/Scenes";
         private const string SampleFolder = "Assets/AfterHours";
-        private const string HubGuid = "b945111aecf56954e96144effd227f62";
+        // The Hub itself may be missing when this command is used to rebuild the sample.
+        private const string SetupScriptGuid = "428d4b6730466864eb01c4af7541b7eb";
+        private const string SetupScriptSuffix = "/Editor/AfterHoursSceneSetup.cs";
 
         [MenuItem("Tritone/After Hours/Open Sample Hub")]
         public static void GenerateSampleScenes()
@@ -55,18 +57,18 @@ namespace AfterHours.Editor
 
         private static bool EnsureSampleLocation()
         {
-            string hubPath = AssetDatabase.GUIDToAssetPath(HubGuid);
+            string scriptPath = AssetDatabase.GUIDToAssetPath(SetupScriptGuid);
             if (AssetDatabase.IsValidFolder(SampleFolder))
             {
-                if (hubPath == ScenePath("SampleHub"))
+                if (scriptPath == SampleFolder + SetupScriptSuffix)
                     return true;
                 Debug.LogError($"Cannot prepare Tritone because '{SampleFolder}' is already occupied by another import.");
                 return false;
             }
 
-            string folder  = Path.GetDirectoryName(Path.GetDirectoryName(hubPath))?.Replace('\\', '/');
+            string folder = Path.GetDirectoryName(Path.GetDirectoryName(scriptPath))?.Replace('\\', '/');
             if (string.IsNullOrEmpty(folder) || !folder.StartsWith("Assets/", System.StringComparison.Ordinal) ||
-                hubPath != folder + "/Scenes/SampleHub.unity")
+                scriptPath != folder + SetupScriptSuffix)
             {
                 Debug.LogError("Import the Tritone Feature Playground sample before opening its Hub.");
                 return false;
