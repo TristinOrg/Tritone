@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AfterHours.Models;
 using AfterHours.UI;
 using Tritone.Audio;
 using Tritone.Diagnostics;
@@ -150,6 +151,11 @@ namespace AfterHours.Bootstrap
             }
         }
 
+        private static string Format(string english, string chinese, string japanese, object value)
+        {
+            return string.Format(AfterHoursFeatureCatalog.Localize(english, chinese, japanese), value);
+        }
+
         private void ShowResult(string result) => mController?.SetResult(result);
         private void ShowProgress(float progress) => mController?.SetProgress(progress);
         private void ShowStage(int stage) => mController?.SetStage(stage);
@@ -220,7 +226,27 @@ namespace AfterHours.Bootstrap
             {
                 mListenerScope = new ModuleScope();
                 mListenerScope.Own(mSignal.Bind(value =>
-                    mReport($"Listener received signal #{value}. Click again to dispose its scope.")));
+                {
+                    mVisualValue($"#{value}");
+                    mReport(Format("Listener received signal #{0}. Click again to dispose its scope.",
+                                   "监听器收到信号 #{0}。再次点击会释放作用域。", "シグナル #{0} を受信しました。次の操作でスコープを解放します。", value));
+                }));
+            }
+
+            private void PublishScopedSignal()
+            {
+                if (mCount == 1)
+                {
+                    mListenerScope.Dispose();
+                    mListenerScope = null;
+                    mStage(1);
+                    mVisualValue(AfterHoursFeatureCatalog.Localize("0 listeners", "0 个监听器", "リスナー 0 件"));
+                }
+
+                mSignal.Publish(++mCount);
+                if (mListenerScope == null)
+                    mReport(Format("Signal #{0} had no listener. Reset to listen again.",
+                                   "信号 #{0} 没有监听器。重置后可重新接收。", "シグナル #{0} のリスナーはありません。リセットで再登録します。", mCount));
             }
 
             internal async Task RunAsync()
@@ -234,23 +260,7 @@ namespace AfterHours.Bootstrap
                         mReport($"Unity bootstrap → GameApplication → {GetType().Name}\nApplication state: {application.State} · Module action #{++mCount}");
                         break;
                     case "module-contexts-scopes":
-                        if (mListenerScope != null && mCount > 0)
-                        {
-                            mListenerScope.Dispose();
-                            mListenerScope = null;
-                            mStage(1);
-                            mVisualValue("0 listeners");
-                            mSignal.Publish(++mCount);
-                            if (mListenerScope != null)
-                                mVisualValue($"Signal #{mCount}");
-                            mReport($"Published signal #{mCount} after disposing the binding. No listener received it.");
-                        }
-                        else
-                        {
-                            mSignal.Publish(++mCount);
-                            if (mListenerScope == null)
-                                mReport("The binding is still disposed. Reset to attach a new listener.");
-                        }
+                        PublishScopedSignal();
                         break;
                     case "flows-transitions":
                         mAlternate = !mAlternate;
@@ -395,6 +405,7 @@ namespace AfterHours.Bootstrap
                     case "flows-transitions": ExitFlow(); break;
                     case "models-state": ResetModel<CounterModel>(); break;
                     case "main-thread-dispatch": CancelMainThreadDispatch(mDispatch); break;
+                    case "input": mInput.Reset(); break;
                     case "tweens": CancelTween(mTween); break;
                     case "pooling-ownership":
                         if (mRented != null)
@@ -420,6 +431,7 @@ namespace AfterHours.Bootstrap
         {
             private bool mInteractPressed;
 
+            internal void Reset() => mInteractPressed = false;
             internal void PressInteract() => mInteractPressed = true;
 
             public bool GetButtonDown(string action)
