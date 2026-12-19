@@ -29,7 +29,7 @@ namespace Tritone.Unity.ContentUpdates
         public async Task<string> GetManifestAsync(CancellationToken cancellationToken)
         {
             Exception lastException = null;
-            for (int attempt = 0, cnt = mOptions.RetryCount + 1; attempt < cnt; attempt++)
+            for (long attempt = 0; attempt <= mOptions.RetryCount; attempt++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 using UnityWebRequest request = UnityWebRequest.Get(mOptions.RemoteManifestUri);
@@ -50,7 +50,7 @@ namespace Tritone.Unity.ContentUpdates
             }
 
             throw new InvalidOperationException(
-                $"Content manifest request failed after {mOptions.RetryCount + 1} attempts.",
+                $"Content manifest request failed after {mOptions.RetryCount + 1L} attempts.",
                 lastException);
         }
 
@@ -68,7 +68,7 @@ namespace Tritone.Unity.ContentUpdates
             mOptions.Settings.ResolveBundlePath(bundle.FileName);
             var bundleUri = CreateBundleUri(bundle.FileName);
             Exception lastException = null;
-            for (int attempt = 0, cnt = mOptions.RetryCount + 1; attempt < cnt; attempt++)
+            for (long attempt = 0; attempt <= mOptions.RetryCount; attempt++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (File.Exists(destinationPath))
@@ -97,7 +97,7 @@ namespace Tritone.Unity.ContentUpdates
             }
 
             throw new InvalidOperationException(
-                $"Bundle '{bundle.FileName}' download failed after {mOptions.RetryCount + 1} attempts.",
+                $"Bundle '{bundle.FileName}' download failed after {mOptions.RetryCount + 1L} attempts.",
                 lastException);
         }
 
