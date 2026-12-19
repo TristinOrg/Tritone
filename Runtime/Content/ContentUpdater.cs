@@ -19,9 +19,6 @@ namespace Tritone.Content
         // Converts manifests to and from their transport format.
         private readonly IContentManifestSerializer mSerializer;
 
-        // Serializes update operations sharing the same local storage.
-        private readonly SemaphoreSlim mUpdateLock = new(1, 1);
-
         /// <summary>
         /// Initializes one transactional content updater.
         /// </summary>
@@ -47,26 +44,8 @@ namespace Tritone.Content
         public async Task<ContentUpdateResult> UpdateAsync(Action<ContentUpdateProgress> progress = null,
                                                            CancellationToken cancellationToken = default)
         {
-            await mUpdateLock.WaitAsync(cancellationToken);
-            try
-            {
-                return await UpdateInternalAsync(progress, cancellationToken);
-            }
-            finally
-            {
-                mUpdateLock.Release();
-            }
-        }
-
-        /// <summary>
-        /// Executes one serialized update while the update lock is held.
-        /// </summary>
-        /// <param name="progress">The optional progress callback.</param>
-        /// <param name="cancellationToken">The token used to cancel work before commit.</param>
-        /// <returns>A task containing the successful update result.</returns>
-        private async Task<ContentUpdateResult> UpdateInternalAsync(Action<ContentUpdateProgress> progress,
-                                                                    CancellationToken cancellationToken)
-        {
+            using var lease = await ContentRootLock.AcquireAsync(mSettings.RootPath, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             Directory.CreateDirectory(mSettings.RootPath);
             mTransaction.Recover();
             Report(progress, EContentUpdateStage.Checking, null, 0, 0, 0, 0);

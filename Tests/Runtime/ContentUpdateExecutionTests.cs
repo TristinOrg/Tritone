@@ -374,6 +374,28 @@ namespace Tritone.Tests
             });
         }
 
+        [UnityTest]
+        public IEnumerator UpdateAsync_SerializesDifferentUpdatersUsingTheSameRoot()
+        {
+            return RunAsync(async () =>
+            {
+                var bytes = new byte[] { 1, 2, 3 };
+                var source = new MemoryContentUpdateSource(mSerializer);
+                source.SetContent(CreateManifest("1", "ui.bundle", bytes), "ui.bundle", bytes);
+                var first = new ContentUpdater(new ContentUpdateSettings(mRootPath), source, mSerializer);
+                var other = new ContentUpdater(new ContentUpdateSettings(mRootPath + Path.DirectorySeparatorChar), source, mSerializer);
+                Task<ContentUpdateResult> second = null;
+                await first.UpdateAsync(progress =>
+                {
+                    if (progress.Stage == EContentUpdateStage.Verifying)
+                        second = other.UpdateAsync();
+                });
+
+                Assert.IsFalse((await second).Updated);
+                Assert.AreEqual(1, source.DownloadCount);
+            });
+        }
+
         /// <summary>
         /// Advances one asynchronous test without blocking the Unity synchronization context.
         /// </summary>
