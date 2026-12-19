@@ -164,6 +164,17 @@ namespace Tritone.Tests
             replacement.AddWindow(typeof(UITestWindow), "UI/Changed", EUILayer.Normal, EUIWindowLifetime.Module);
         }
 
+        [TestCase(typeof(UIWindow<UITestView>))]
+        [TestCase(typeof(UIWindow<>))]
+        public void WindowDefinition_RejectsNonConcreteWindowComponents(Type type)
+        {
+            using UITestEnvironment environment = new();
+            using var scope = environment.UIService.CreateScope();
+            Assert.Throws<InvalidOperationException>(() =>
+                scope.AddWindow(type, "UI/TestWindow", EUILayer.Normal, EUIWindowLifetime.Module));
+            Assert.AreEqual(0, environment.Provider.LoadCount);
+        }
+
         [Test]
         public void Stop_BlocksRegistrationAndAllowsLateScopeDisposal()
         {

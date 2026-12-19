@@ -268,7 +268,8 @@ namespace Tritone.Unity.UI
                 throw new ArgumentOutOfRangeException(nameof(layer));
             if (lifetime != EUIWindowLifetime.Application && lifetime != EUIWindowLifetime.Module)
                 throw new ArgumentOutOfRangeException(nameof(lifetime));
-            if (!typeof(MonoBehaviour).IsAssignableFrom(windowType) ||
+            if (windowType.IsAbstract || windowType.ContainsGenericParameters ||
+                !typeof(MonoBehaviour).IsAssignableFrom(windowType) ||
                 !typeof(IUIWindow).IsAssignableFrom(windowType))
                 throw new InvalidOperationException($"Type '{windowType.FullName}' is not a concrete UIWindow component.");
         }
