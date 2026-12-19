@@ -509,6 +509,35 @@ namespace Tritone.Tests
             });
         }
 
+        [UnityTest]
+        public IEnumerator DownloadProgress_DeduplicatesRetriesAndSkipsUnobservedCallbacks()
+        {
+            return RunAsync(async () =>
+            {
+                var bytes = new byte[] { 1, 2, 3, 4 };
+                var source = new MemoryContentUpdateSource(mSerializer)
+                {
+                    ProgressSamples = new long[] { 1, 2, 2, 0, 1, 3 }
+                };
+                source.SetContent(CreateManifest("1", "ui.bundle", bytes), "ui.bundle", bytes);
+                var updater = new ContentUpdater(new ContentUpdateSettings(mRootPath), source, mSerializer);
+                var reported = new List<long>();
+
+                await updater.UpdateAsync(progress =>
+                {
+                    if (progress.Stage == EContentUpdateStage.Downloading)
+                        reported.Add(progress.CompletedBytes);
+                    if (progress.Stage == EContentUpdateStage.Verifying)
+                        Assert.AreEqual(bytes.Length, progress.CompletedBytes);
+                });
+                CollectionAssert.AreEqual(new long[] { 1, 2, 3, 4 }, reported);
+
+                source.SetContent(CreateManifest("2", "new.bundle", bytes), "new.bundle", bytes);
+                await updater.UpdateAsync();
+                Assert.IsFalse(source.HasProgressObserver);
+            });
+        }
+
         /// <summary>
         /// Advances one asynchronous test without blocking the Unity synchronization context.
         /// </summary>
@@ -586,6 +615,8 @@ namespace Tritone.Tests
         private string mManifestContent;
 
         internal Action OnManifestRead { get; set; }
+        internal long[] ProgressSamples { get; set; }
+        internal bool HasProgressObserver { get; private set; }
 
         // Gets the number of completed bundle downloads.
         internal int DownloadCount { get; private set; }
@@ -638,7 +669,12 @@ namespace Tritone.Tests
             var bytes = mBundles[bundle.FileName];
             File.WriteAllBytes(destinationPath, bytes);
             DownloadCount++;
-            progress?.Invoke(bytes.LongLength);
+            HasProgressObserver = progress != null;
+            if (ProgressSamples == null)
+                progress?.Invoke(bytes.LongLength);
+            else
+                foreach (long sample in ProgressSamples)
+                    progress?.Invoke(sample);
             return Task.CompletedTask;
         }
     }

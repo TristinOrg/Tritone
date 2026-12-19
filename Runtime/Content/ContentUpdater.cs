@@ -164,9 +164,13 @@ namespace Tritone.Content
                 await mSource.DownloadBundleAsync(
                     bundle,
                     destinationPath,
-                    bytes =>
+                    progress == null ? null : bytes =>
                     {
-                        currentBytes = Math.Max(0, Math.Min(bytes, bundle.Size));
+                        var received = Math.Min(bytes, bundle.Size);
+                        if (received <= currentBytes)
+                            return;
+
+                        currentBytes = received;
                         Report(progress,
                                EContentUpdateStage.Downloading,
                                bundle.FileName,
@@ -181,7 +185,7 @@ namespace Tritone.Content
                 Report(progress,
                        EContentUpdateStage.Verifying,
                        bundle.FileName,
-                       completedBytes + currentBytes,
+                       completedBytes + bundle.Size,
                        plan.DownloadBytes,
                        i,
                        downloads.Count);
