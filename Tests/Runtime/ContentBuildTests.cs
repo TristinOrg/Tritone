@@ -139,5 +139,31 @@ namespace Tritone.Tests
                     Directory.Delete(outputPath, true);
             }
         }
+
+        [Test]
+        public void SingleBundle_SortsUniqueInputsWithoutLosingAliases()
+        {
+            var assets = new[]
+            {
+                new ContentBuildAsset("Second", "Assets/B.txt"),
+                new ContentBuildAsset("First", "Assets/A.txt"),
+                new ContentBuildAsset("Alias", "Assets/A.txt")
+            };
+            CollectionAssert.AreEqual(new[] { "Assets/A.txt", "Assets/B.txt" }, ContentBuildPipeline.CollectAssetPaths(assets));
+            Assert.AreEqual("Second", assets[0].Address);
+            assets[2] = assets[1];
+            Assert.Throws<InvalidOperationException>(() => ContentBuildPipeline.CollectAssetPaths(assets));
+            assets[2] = default;
+            Assert.Throws<ArgumentException>(() => ContentBuildPipeline.CollectAssetPaths(assets));
+        }
+
+        [TestCase("../demo")]
+        [TestCase("manifest.json")]
+        public void SingleBundle_InvalidNamesFailBeforeBuilding(string name)
+        {
+            var mappings = new[] { new ContentBuildAsset("First", "Assets/A.txt") };
+            var options = new ContentBuildOptions("1", "Build", BuildTarget.StandaloneWindows64, assets: mappings);
+            Assert.Throws<ArgumentException>(() => ContentBuildPipeline.BuildSingleBundle(options, name));
+        }
     }
 }

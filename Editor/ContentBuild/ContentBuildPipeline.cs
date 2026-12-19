@@ -26,7 +26,11 @@ namespace Tritone.Editor.ContentBuild
         /// </summary>
         /// <param name="options">The complete content build definition.</param>
         /// <returns>The generated manifest and output location.</returns>
-        public static ContentBuildResult Build(ContentBuildOptions options) => Build(options, null);
+        public static ContentBuildResult Build(ContentBuildOptions options)
+        {
+            ValidateMappings(options.Assets);
+            return Build(options, null);
+        }
 
         /// <summary>Builds only the mapped assets without changing project bundle assignments.</summary>
         /// <param name="options">Build settings with at least one explicit asset mapping.</param>
@@ -34,20 +38,47 @@ namespace Tritone.Editor.ContentBuild
         /// <returns>The generated manifest and output location.</returns>
         public static ContentBuildResult BuildSingleBundle(ContentBuildOptions options, string bundleName)
         {
-            if (string.IsNullOrWhiteSpace(bundleName))
-                throw new ArgumentException("A bundle name is required.", nameof(bundleName));
+            if (string.IsNullOrWhiteSpace(bundleName) || Path.IsPathRooted(bundleName) ||
+                bundleName.Contains(":") || bundleName.Contains("\\") ||
+                Array.Exists(bundleName.Split('/'), part => string.IsNullOrWhiteSpace(part) || part == "." || part == "..") ||
+                string.Equals(bundleName, ManifestFileName, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("A relative bundle name distinct from the manifest is required.", nameof(bundleName));
             if (options.Assets == null || options.Assets.Length == 0)
                 throw new ArgumentException("At least one mapped asset is required.", nameof(options));
 
             AssetBundleBuild bundle = new()
             {
                 assetBundleName = bundleName,
-                assetNames      = Array.ConvertAll(options.Assets, GetAssetPath)
+                assetNames      = CollectAssetPaths(options.Assets)
             };
             return Build(options, new[] { bundle });
         }
 
-        private static string GetAssetPath(ContentBuildAsset asset) => asset.AssetPath;
+        private static void ValidateMappings(ContentBuildAsset[] assets)
+        {
+            if (assets == null)
+                throw new ArgumentException("Content build options must be initialized.", nameof(assets));
+            var addresses = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var asset in assets)
+            {
+                if (string.IsNullOrWhiteSpace(asset.Address) || string.IsNullOrWhiteSpace(asset.AssetPath))
+                    throw new ArgumentException("Each content mapping requires an address and an asset path.", nameof(assets));
+                if (!addresses.Add(asset.Address))
+                    throw new InvalidOperationException($"Content asset address '{asset.Address}' is duplicated.");
+            }
+        }
+
+        internal static string[] CollectAssetPaths(ContentBuildAsset[] assets)
+        {
+            ValidateMappings(assets);
+            var paths = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var asset in assets)
+                paths.Add(asset.AssetPath);
+            var sorted = new string[paths.Count];
+            paths.CopyTo(sorted);
+            Array.Sort(sorted, StringComparer.Ordinal);
+            return sorted;
+        }
 
         private static ContentBuildResult Build(ContentBuildOptions options, AssetBundleBuild[] builds)
         {
@@ -97,7 +128,6 @@ namespace Tritone.Editor.ContentBuild
                 bundles[i] = new ContentBundle(bundleName, bundleName, ComputeSha256(filePath), new FileInfo(filePath).Length, dependencies);
 
                 var assetPaths = explicitPaths ?? AssetDatabase.GetAssetPathsFromAssetBundle(bundleName);
-                Array.Sort(assetPaths, StringComparer.Ordinal);
                 foreach (var assetPath in assetPaths)
                 {
                     if (!bundleByAssetPath.TryAdd(assetPath, bundleName))
