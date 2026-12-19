@@ -117,6 +117,8 @@ From the Tritone repository root, validate the package with:
 
 Run the `AfterHours.Sample.Tests` EditMode assembly in Unity Test Runner to verify catalog routes, sample data and demo rules.
 
+The [Windows PlayMode runner](https://github.com/TristinOrg/Tritone/blob/main/.ci/README.md) opens every scene through the Hub. It checks the result of each action, resets the scene and verifies that returning to the Hub releases the application.
+
 ---
 
 **[中文文档](README.zh-CN.md)** · **[日本語ドキュメント](README.ja.md)**

@@ -117,6 +117,8 @@ AfterHours/
 
 在 Unity Test Runner 中运行 `AfterHours.Sample.Tests` EditMode 测试，检查目录路由、示例数据和演示规则。
 
+[Windows 场景测试命令](https://github.com/TristinOrg/Tritone/blob/main/.ci/README.md)会从目录依次进入 25 个独立场景，核对操作结果，执行重置，再返回目录确认应用已释放。
+
 ---
 
 **[English](README.md)** · **[日本語](README.ja.md)**

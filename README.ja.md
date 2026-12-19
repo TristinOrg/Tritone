@@ -67,7 +67,11 @@ https://github.com/TristinOrg/Tritone.git#v0.2.0
 
 ## インタラクティブなサンプル
 
+25 個の独立した機能シーンは `main` ブランチに含まれます。リリース済みの `v0.2.0` には含まれていません。
+
 パッケージの **Samples** から **Tritone Feature Playground** をインポートし、**Tritone → After Hours → Open Sample Hub** を選んで **Play** を押します。各機能に独立したシーンと操作手順、結果表示があります。[シーンガイド](Samples~/AfterHours/README.ja.md)を参照してください。
+
+Windows では[シーンテストの手順](.ci/README.md)に従い、独立した Unity プロジェクトで全 25 シーンを実行できます。
 
 ## 継続的インテグレーション
 

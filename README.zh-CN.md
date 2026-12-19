@@ -67,7 +67,11 @@ https://github.com/TristinOrg/Tritone.git#v0.2.0
 
 ## 交互式示例
 
+25 个独立功能场景随 `main` 分支提供。已发布的 `v0.2.0` 尚未包含这一示例集。
+
 从包的 **Samples** 标签导入 **Tritone Feature Playground**，然后执行 **Tritone → After Hours → Open Sample Hub** 并点击 **Play**。每个核心功能都有独立场景、操作说明和可观察的结果。[查看场景指南](Samples~/AfterHours/README.zh-CN.md)。
+
+在 Windows 上可按[场景测试说明](.ci/README.md)在隔离的 Unity 工程里一次运行全部 25 个场景。
 
 ## 持续集成
 

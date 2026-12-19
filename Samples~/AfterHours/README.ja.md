@@ -117,6 +117,8 @@ Tritone Repository の Root から実行します。
 
 Unity Test Runner で `AfterHours.Sample.Tests` EditMode Assembly を実行すると、Catalog Route、Sample Data、Demo Rule を確認できます。
 
+[Windows 用 PlayMode テスト](https://github.com/TristinOrg/Tritone/blob/main/.ci/README.md)は Hub から各シーンを開き、操作結果とリセットを確認します。Hub へ戻ったときにアプリが解放されることも検証します。
+
 ---
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)**

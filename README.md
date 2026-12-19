@@ -61,11 +61,15 @@ https://github.com/TristinOrg/Tritone.git#v0.2.0
 
 ## Interactive samples
 
+The 25 independent feature scenes are available on `main`. The `v0.2.0` release predates the playground.
+
 Import **Tritone Feature Playground** from the package's **Samples** tab, then choose **Tritone → After Hours → Open Sample Hub** and press **Play**. Each core demo has its own scene, on-screen instructions, and observable result. See the [scene guide](Samples~/AfterHours/README.md).
+
+On Windows, follow the [scene test instructions](.ci/README.md) to run all 25 scenes in an isolated Unity project.
 
 ## Continuous integration
 
-The `Unity Package` GitHub workflow validates package metadata and GUID integrity, then runs EditMode and PlayMode tests with Unity 2022.3. Configure the repository secrets `UNITY_LICENSE`, `UNITY_EMAIL`, and `UNITY_PASSWORD` to enable Unity test jobs; without them, package validation still runs and Unity jobs report an explicit skip warning.
+The `Unity Package` workflow validates package metadata and GUID integrity and tests both Node.js loopback services. It then runs EditMode and PlayMode tests with Unity 2022.3. Configure the repository secrets `UNITY_LICENSE`, `UNITY_EMAIL`, and `UNITY_PASSWORD` to enable Unity test jobs; without them, package validation still runs and Unity jobs report an explicit skip warning.
 
 
 ## Kernel foundation
