@@ -46,7 +46,7 @@ namespace Tritone.Saves
         }
 
         /// <inheritdoc />
-        public void Save<T>(string slot, T value) where T : class
+        public new void Save<T>(string slot, T value) where T : class
         {
             if (value == null)
                 throw new ArgumentNullException(nameof(value));

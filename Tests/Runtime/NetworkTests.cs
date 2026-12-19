@@ -136,7 +136,7 @@ namespace Tritone.Tests
             application.Start();
             consumer.Connect().GetAwaiter().GetResult();
 
-            transport.CurrentState = ENetworkState.Disconnected;
+            transport.Fail(new InvalidOperationException("Connection lost."));
             FrameTime time = new(0.1, 0.1, 0.1, 0);
             application.Update(in time);
             Assert.AreEqual(2, transport.ConnectCount);
@@ -404,6 +404,12 @@ namespace Tritone.Tests
             public void Dispose()
             {
                 Disposed = true;
+            }
+
+            internal void Fail(Exception exception)
+            {
+                CurrentState = ENetworkState.Disconnected;
+                Faulted?.Invoke(exception);
             }
 
             internal void Push(byte[] frame)

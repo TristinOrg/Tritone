@@ -85,7 +85,7 @@ namespace Tritone.Localization
         }
 
         /// <inheritdoc />
-        public async Task SetLanguageAsync(string language)
+        public new async Task SetLanguageAsync(string language)
         {
             language = ValidateLanguage(language);
             if (string.Equals(Language, language, StringComparison.Ordinal))
