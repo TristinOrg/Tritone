@@ -42,11 +42,30 @@ namespace AfterHours.Tests
         };
 
         [Test]
+        public void RegisteringAgainPreservesHostScenesAndEnablesOneHub()
+        {
+            EditorBuildSettingsScene startup  = new("Assets/Startup.unity", true);
+            EditorBuildSettingsScene disabled = new("Assets/Disabled.unity", false);
+            EditorBuildSettingsScene hub      = new("Assets/AfterHours/Scenes/SampleHub.unity", false);
+            var first  = AfterHoursSceneSetup.MergeBuildScenes(new[] { hub, startup, disabled, hub });
+            var second = AfterHoursSceneSetup.MergeBuildScenes(first);
+
+            Assert.That(second.Length, Is.EqualTo(first.Length));
+            Assert.That(second[0], Is.SameAs(startup));
+            Assert.That(second[1], Is.SameAs(disabled));
+            Assert.That(second[1].enabled, Is.False);
+            Assert.That(second[2].path, Is.EqualTo(hub.path));
+            Assert.That(second[2].enabled, Is.True);
+            Assert.That(Array.FindAll(second, scene => scene.path == hub.path), Has.Length.EqualTo(1));
+        }
+
+        [Test]
         public void BuildSettingsIncludeSampleHubAndFeatureScenes()
         {
             var previousScenes = EditorBuildSettings.scenes;
             try
             {
+                EditorBuildSettings.scenes = Array.Empty<EditorBuildSettingsScene>();
                 AfterHoursSceneSetup.RegisterSampleScenes();
                 var first = EditorBuildSettings.scenes[0];
                 Assert.That(first.path, Is.EqualTo("Assets/AfterHours/Scenes/SampleHub.unity"));

@@ -8,6 +8,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("AfterHours.Sample.Tests")]
+
 namespace AfterHours.Editor
 {
     /// <summary>Creates the small authored entry scenes without touching host scenes.</summary>
@@ -75,15 +77,25 @@ namespace AfterHours.Editor
         /// <summary>Registers the authored sample routes in the host Build Settings.</summary>
         public static void RegisterSampleScenes()
         {
-            List<string> paths = new();
+            EditorBuildSettings.scenes = MergeBuildScenes(EditorBuildSettings.scenes);
+        }
+
+        internal static EditorBuildSettingsScene[] MergeBuildScenes(IEnumerable<EditorBuildSettingsScene> entries)
+        {
+            List<string> paths = new() { ScenePath("SampleHub") };
             foreach (var feature in AfterHoursFeatureCatalog.Load().Features)
-                if (!string.IsNullOrEmpty(feature.ScenePath))
+                if (!string.IsNullOrEmpty(feature.ScenePath) && !paths.Contains(feature.ScenePath))
                     paths.Add(feature.ScenePath);
-            var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-            string hub = ScenePath("SampleHub");
-            scenes.RemoveAll(scene => scene.path == hub);
-            scenes.Insert(0, new EditorBuildSettingsScene(hub, true));
-            EditorBuildSettings.scenes = MergeBuildScenes(scenes, paths);
+
+            List<EditorBuildSettingsScene> scenes = new();
+            foreach (var entry in entries)
+                if (!paths.Contains(entry.path) && entry.path != ScenePath("NeighborhoodCase") &&
+                    entry.path != ScenePath("AfterHoursEntry"))
+                    scenes.Add(entry);
+
+            foreach (string path in paths)
+                scenes.Add(new EditorBuildSettingsScene(path, true));
+            return scenes.ToArray();
         }
 
         private static void CreateFocusedScene(AfterHoursFeatureCatalog.Feature feature)
@@ -166,20 +178,6 @@ namespace AfterHours.Editor
 
         private static string ScenePath(string name) => Path.Combine(SceneFolder, name + ".unity").Replace('\\', '/');
 
-        private static EditorBuildSettingsScene[] MergeBuildScenes(List<EditorBuildSettingsScene> entries, IEnumerable<string> additions)
-        {
-            foreach (string path in additions)
-            {
-                int index = entries.FindIndex(entry => entry.path == path);
-                if (index < 0)
-                    entries.Add(new EditorBuildSettingsScene(path, true));
-                else if (!entries[index].enabled)
-                    entries[index] = new EditorBuildSettingsScene(path, true);
-            }
-            entries.RemoveAll(entry => entry.path == ScenePath("NeighborhoodCase"));
-            entries.RemoveAll(entry => entry.path == ScenePath("AfterHoursEntry"));
-            return entries.ToArray();
-        }
     }
 }
 #endif
