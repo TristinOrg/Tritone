@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Tritone.Assets;
@@ -61,8 +60,8 @@ namespace Tritone.Tests
         {
             const string duplicateJson =
                 "{\"Rows\":[{\"Id\":1001,\"Name\":\"First\"},{\"Id\":1001,\"Name\":\"Second\"}]}";
-            TableAssetProvider provider = new(duplicateJson);
-            var application             = CreateApplication(provider, out var consumer);
+            using TableAssetProvider provider = new(duplicateJson);
+            using var application = CreateApplication(provider, out var consumer);
 
             Assert.Throws<InvalidOperationException>(() => consumer.LoadRoles());
             Assert.AreEqual(1, provider.ReleaseCount);
@@ -77,8 +76,8 @@ namespace Tritone.Tests
         [Test]
         public void LoadTable_ReusesParsedTableUntilFinalReferenceIsReleased()
         {
-            TableAssetProvider provider = new(RoleJson);
-            var application             = CreateApplication(provider, out var consumer);
+            using TableAssetProvider provider = new(RoleJson);
+            using var application = CreateApplication(provider, out var consumer);
 
             var first  = consumer.LoadRoles();
             var second = consumer.LoadRoles();
@@ -99,8 +98,8 @@ namespace Tritone.Tests
         [Test]
         public void LoadTableAsync_MergesConcurrentRequests()
         {
-            TableAssetProvider provider = new(RoleJson, true);
-            var application             = CreateApplication(provider, out var consumer);
+            using TableAssetProvider provider = new(RoleJson, true);
+            using var application = CreateApplication(provider, out var consumer);
 
             var firstTask  = consumer.LoadRolesAsync();
             var secondTask = consumer.LoadRolesAsync();
@@ -122,8 +121,8 @@ namespace Tritone.Tests
         [Test]
         public void ReleaseTable_FinalReferenceClearsCallerAndReleasesSource()
         {
-            TableAssetProvider provider = new(RoleJson);
-            var application             = CreateApplication(provider, out var consumer);
+            using TableAssetProvider provider = new(RoleJson);
+            using var application = CreateApplication(provider, out var consumer);
             var table                   = consumer.LoadRoles();
 
             Assert.IsTrue(consumer.ReleaseRoles(ref table));
@@ -140,8 +139,8 @@ namespace Tritone.Tests
         [Test]
         public void Stop_AutomaticallyReleasesOwnedTables()
         {
-            TableAssetProvider provider = new(RoleJson);
-            var application             = CreateApplication(provider, out var consumer);
+            using TableAssetProvider provider = new(RoleJson);
+            using var application = CreateApplication(provider, out var consumer);
 
             consumer.LoadRoles();
             application.Stop();
@@ -215,7 +214,7 @@ namespace Tritone.Tests
         /// <summary>
         /// Provides one deterministic table TextAsset with optional delayed async completion.
         /// </summary>
-        private sealed class TableAssetProvider : IAssetProvider
+        private sealed class TableAssetProvider : IAssetProvider, IDisposable
         {
             // Stores the stable Unity source asset.
             private readonly TextAsset mAsset;
@@ -268,6 +267,11 @@ namespace Tritone.Tests
             public void Release(object asset)
             {
                 ReleaseCount++;
+            }
+
+            public void Dispose()
+            {
+                UnityEngine.Object.DestroyImmediate(mAsset);
             }
 
             /// <summary>
