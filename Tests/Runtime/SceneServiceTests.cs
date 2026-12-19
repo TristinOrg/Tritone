@@ -141,6 +141,28 @@ namespace Tritone.Tests
             application.Stop();
         }
 
+        [Test]
+        public void SwitchAsync_PublishesPendingRequestBeforeProgressCallbacks()
+        {
+            List<string> events = new();
+            TestSceneBackend backend = new("Startup", events);
+            using var application = CreateApplication(backend, events);
+            var scenes = application.Services.GetRequired<ISceneService>();
+            Task<SecondSceneModule> joined = null;
+
+            var active = scenes.SwitchAsync<SecondSceneModule>("Battle", _ =>
+            {
+                Assert.IsTrue(scenes.IsSwitching);
+                joined = scenes.SwitchAsync<SecondSceneModule>("Battle");
+                Assert.Throws<InvalidOperationException>(() =>
+                    scenes.SwitchAsync<FirstSceneModule>("Login").GetAwaiter().GetResult());
+            }).GetAwaiter().GetResult();
+
+            Assert.AreSame(active, joined.GetAwaiter().GetResult());
+            Assert.AreEqual(1, backend.LoadCount);
+            Assert.IsFalse(scenes.IsSwitching);
+        }
+
         /// <summary>
         /// Creates one started application with deterministic scene infrastructure.
         /// </summary>

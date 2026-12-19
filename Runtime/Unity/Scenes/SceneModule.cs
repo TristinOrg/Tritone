@@ -90,8 +90,6 @@ namespace Tritone.Unity.Scenes
                                          Action<float> progress)
         {
             ValidateRequest(moduleType, sceneName);
-            if (mSwitchTask != null && mSwitchTask.IsCompleted)
-                ClearCompletedRequest();
             if (mSwitchTask != null)
             {
                 if (mPendingModuleType == moduleType &&
@@ -104,8 +102,37 @@ namespace Tritone.Unity.Scenes
 
             mPendingModuleType = moduleType;
             mPendingSceneName  = sceneName;
-            mSwitchTask        = RunSwitchAsync(moduleType, sceneName, progress);
-            return mSwitchTask;
+            // A synchronous backend can invoke progress or module hooks before returning a task.
+            TaskCompletionSource<object> completion = new();
+            mSwitchTask = completion.Task;
+            _ = CompleteSwitchAsync(moduleType, sceneName, progress, completion);
+            return completion.Task;
+        }
+
+        private async Task CompleteSwitchAsync(Type moduleType,
+                                               string sceneName,
+                                               Action<float> progress,
+                                               TaskCompletionSource<object> completion)
+        {
+            object module;
+            try
+            {
+                module = await RunSwitchAsync(moduleType, sceneName, progress);
+            }
+            catch (OperationCanceledException exception)
+            {
+                ClearCompletedRequest();
+                completion.TrySetCanceled(exception.CancellationToken);
+                return;
+            }
+            catch (Exception exception)
+            {
+                ClearCompletedRequest();
+                completion.SetException(exception);
+                return;
+            }
+            ClearCompletedRequest();
+            completion.SetResult(module);
         }
 
         /// <summary>
