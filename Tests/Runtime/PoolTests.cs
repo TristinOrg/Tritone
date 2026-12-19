@@ -119,6 +119,41 @@ namespace Tritone.Tests
         }
 
         [Test]
+        public void Component_ContinuesReleasingBindingsAfterFailure()
+        {
+            GameObject root = new("BindingTest");
+            root.SetActive(false);
+            try
+            {
+                root.AddComponent<PoolTestView>();
+                var element = root.AddComponent<PoolTestElement>();
+                var tracked = new TestBinding();
+                element.AddForTest(tracked);
+                element.AddForTest(new TestBinding { ShouldThrow = true });
+                Assert.Throws<AggregateException>(element.DisableForTest);
+                Assert.DoesNotThrow(element.DisableForTest);
+                Assert.AreEqual(1, tracked.Count);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        private sealed class TestBinding : IDisposable
+        {
+            internal int Count;
+            internal bool ShouldThrow;
+
+            public void Dispose()
+            {
+                Count++;
+                if (ShouldThrow)
+                    throw new InvalidOperationException("Test binding failed.");
+            }
+        }
+
+        [Test]
         public void Bootstrap_ClearsCurrentWhenPoolShutdownFails()
         {
             GameObject root = new("FailingPoolBootstrap");
@@ -376,6 +411,8 @@ namespace Tritone.Tests
     /// </summary>
     public sealed class PoolTestElement : UIElement<PoolTestView>
     {
+        internal void AddForTest(IDisposable binding) => AddBinding(binding);
+
         /// <summary>
         /// Spawns one component owned by the current UI enabled lifetime.
         /// </summary>

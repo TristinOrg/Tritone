@@ -15,6 +15,18 @@ namespace Tritone.Unity
             (mErrors ??= new List<Exception>()).Add(error);
         }
 
+        internal void Dispose(IDisposable resource)
+        {
+            try
+            {
+                resource?.Dispose();
+            }
+            catch (Exception error)
+            {
+                Add(error);
+            }
+        }
+
         internal void ThrowIfAny()
         {
             if (mErrors != null)

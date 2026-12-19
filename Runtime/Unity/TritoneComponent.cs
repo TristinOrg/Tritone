@@ -329,12 +329,23 @@ namespace Tritone.Unity
         /// </summary>
         protected void ReleaseBindings()
         {
-            if (mBindings == null)
+            CleanupErrors errors = default;
+            ReleaseBindings(ref errors);
+            errors.ThrowIfAny();
+        }
+
+        private void ReleaseBindings(ref CleanupErrors errors)
+        {
+            var bindings = mBindings;
+            if (bindings == null)
                 return;
 
-            for (int i = mBindings.Count - 1; i >= 0; i--)
-                mBindings[i].Dispose();
-            mBindings.Clear();
+            // Detach before invoking user cleanup so reentrant releases cannot run twice.
+            mBindings = null;
+            for (int i = bindings.Count - 1; i >= 0; i--)
+                errors.Dispose(bindings[i]);
+            bindings.Clear();
+            mBindings ??= bindings;
         }
 
         /// <summary>
@@ -342,11 +353,9 @@ namespace Tritone.Unity
         /// </summary>
         protected void ReleasePooledObjects()
         {
-            if (mPoolScope == null)
-                return;
-
-            mPoolScope.Dispose();
+            var scope = mPoolScope;
             mPoolScope = null;
+            scope?.Dispose();
         }
 
         /// <summary>
@@ -354,10 +363,15 @@ namespace Tritone.Unity
         /// </summary>
         protected virtual void OnDestroy()
         {
-            ReleaseBindings();
-            ReleasePooledObjects();
-            ReleaseTableScope();
-            ReleaseAssetScope();
+            CleanupErrors errors = default;
+            ReleaseBindings(ref errors);
+            errors.Dispose(mPoolScope);
+            errors.Dispose(mTableScope);
+            errors.Dispose(mAssetScope);
+            mPoolScope  = null;
+            mTableScope = null;
+            mAssetScope = null;
+            errors.ThrowIfAny();
         }
 
         /// <summary>
@@ -377,36 +391,12 @@ namespace Tritone.Unity
         }
 
         /// <summary>
-        /// Releases every asset reference owned by this component and releases its scope.
-        /// </summary>
-        private void ReleaseAssetScope()
-        {
-            if (mAssetScope == null)
-                return;
-
-            mAssetScope.Dispose();
-            mAssetScope = null;
-        }
-
-        /// <summary>
         /// Gets or lazily creates the table scope owned by this component.
         /// </summary>
         /// <returns>The component-owned table scope.</returns>
         private ITableScope GetTableScope()
         {
             return mTableScope ??= GetModule<ITableService>().CreateScope();
-        }
-
-        /// <summary>
-        /// Releases every table reference owned by this component and its scope.
-        /// </summary>
-        private void ReleaseTableScope()
-        {
-            if (mTableScope == null)
-                return;
-
-            mTableScope.Dispose();
-            mTableScope = null;
         }
     }
 }
