@@ -155,16 +155,6 @@ namespace Tritone.Timing
         }
 
         /// <summary>
-        /// Cancels every timer owned by one module scope.
-        /// </summary>
-        /// <param name="owner">The scope whose timers must be removed.</param>
-        internal void CancelAllTimers(TimerScope owner)
-        {
-            mScaledTimers.RemoveOwner(owner);
-            mUnscaledTimers.RemoveOwner(owner);
-        }
-
-        /// <summary>
         /// Advances both timer clocks and invokes callbacks that are due.
         /// </summary>
         /// <param name="time">The timing data for the current frame.</param>

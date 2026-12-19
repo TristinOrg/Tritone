@@ -89,19 +89,6 @@ namespace Tritone.Timing
         }
 
         /// <summary>
-        /// Removes every timer owned by one timer scope.
-        /// </summary>
-        /// <param name="owner">The timer scope whose timers must be removed.</param>
-        internal void RemoveOwner(TimerScope owner)
-        {
-            for (var i = Count - 1; i >= 0; i--)
-            {
-                if (ReferenceEquals(mEntries[i].Owner, owner))
-                    RemoveAt(i, out _);
-            }
-        }
-
-        /// <summary>
         /// Removes the earliest timer when it has reached its expiration time.
         /// </summary>
         /// <param name="now">The current queue clock in seconds.</param>

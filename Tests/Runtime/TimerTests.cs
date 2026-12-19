@@ -10,6 +10,25 @@ namespace Tritone.Kernel.Tests
     /// </summary>
     public sealed class TimerTests
     {
+        [Test]
+        public void Dispose_CancelsAllOwnedTimersWhenHeapEntriesMoveUp()
+        {
+            using var application = CreateApplication(out var owner);
+            using var other = application.Services.GetRequired<ITimerService>().CreateScope();
+            List<int> fired = new();
+            other.SetTimer(1, 1, () => fired.Add(1));
+            owner.SetTimer(4, 4, () => fired.Add(4));
+            other.SetTimer(2, 2, () => fired.Add(2));
+            owner.SetTimer(6, 6, () => fired.Add(6));
+            other.SetTimer(7, 7, () => fired.Add(7));
+            other.SetTimer(3, 3, () => fired.Add(3));
+
+            owner.Dispose();
+            Update(application, 10, 10);
+
+            CollectionAssert.AreEqual(new[] { 1, 2, 3, 7 }, fired);
+        }
+
         /// <summary>
         /// Verifies that a one-shot timer executes once after its scaled delay.
         /// </summary>

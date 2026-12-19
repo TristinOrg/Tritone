@@ -72,7 +72,8 @@ namespace Tritone.Timing
             if (mTimerModule == null || mTimers.Count == 0)
                 return;
 
-            mTimerModule.CancelAllTimers(this);
+            foreach (var handle in mTimers.Values)
+                mTimerModule.CancelTimer(this, handle);
             mTimers.Clear();
         }
 
