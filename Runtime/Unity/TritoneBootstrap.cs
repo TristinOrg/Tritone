@@ -138,10 +138,16 @@ namespace Tritone.Unity
             if (mApplication == null)
                 return;
 
-            mApplication.Dispose();
-            if (object.ReferenceEquals(Current, mApplication))
-                Current = null;
-            mApplication = null;
+            try
+            {
+                mApplication.Dispose();
+            }
+            finally
+            {
+                if (object.ReferenceEquals(Current, mApplication))
+                    Current = null;
+                mApplication = null;
+            }
         }
     }
 }

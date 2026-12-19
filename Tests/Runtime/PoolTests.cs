@@ -119,6 +119,33 @@ namespace Tritone.Tests
         }
 
         [Test]
+        public void Bootstrap_ClearsCurrentWhenPoolShutdownFails()
+        {
+            GameObject root = new("FailingPoolBootstrap");
+            root.SetActive(false);
+            var bootstrap = root.AddComponent<PoolTestBootstrap>();
+            try
+            {
+                bootstrap.StartForTest();
+                using var scope = TritoneBootstrap.Current.Services.GetRequired<IPoolService>().CreateScope();
+                scope.Rent<FailingPoolData>();
+                Assert.Throws<AggregateException>(bootstrap.StopForTest);
+                Assert.IsNull(TritoneBootstrap.Current);
+                Assert.DoesNotThrow(bootstrap.StopForTest);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        private sealed class FailingPoolData : IPoolable
+        {
+            public void OnSpawn() { }
+            public void OnDespawn() => throw new InvalidOperationException("Test shutdown failed.");
+        }
+
+        [Test]
         public void ScopeDisposal_ContinuesAfterFailedDespawnAndDiscardsBrokenPrefabs()
         {
             GameObject root = new("FailingPoolTestPrefab");
