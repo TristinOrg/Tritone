@@ -53,8 +53,11 @@ namespace Tritone.Unity.Audio
             get => mMasterVolume;
             set
             {
+                if (mMasterVolume == value)
+                    return;
                 mMasterVolume = ValidateVolume(value);
-                ApplyVolumes();
+                ApplyMusicVolume();
+                ApplySoundVolume();
             }
         }
 
@@ -64,8 +67,10 @@ namespace Tritone.Unity.Audio
             get => mMusicVolume;
             set
             {
+                if (mMusicVolume == value)
+                    return;
                 mMusicVolume = ValidateVolume(value);
-                ApplyVolumes();
+                ApplyMusicVolume();
             }
         }
 
@@ -75,8 +80,10 @@ namespace Tritone.Unity.Audio
             get => mSoundVolume;
             set
             {
+                if (mSoundVolume == value)
+                    return;
                 mSoundVolume = ValidateVolume(value);
-                ApplyVolumes();
+                ApplySoundVolume();
             }
         }
 
@@ -86,8 +93,11 @@ namespace Tritone.Unity.Audio
             get => mMuted;
             set
             {
+                if (mMuted == value)
+                    return;
                 mMuted = value;
-                ApplyVolumes();
+                ApplyMusicVolume();
+                ApplySoundVolume();
             }
         }
 
@@ -207,8 +217,8 @@ namespace Tritone.Unity.Audio
             StopMusic();
             mMusicClip        = clip;
             mMusicSource.clip = clip;
+            ApplyMusicVolume();
             mMusicSource.Play();
-            ApplyVolumes();
         }
 
         /// <summary>
@@ -252,15 +262,19 @@ namespace Tritone.Unity.Audio
         }
 
         /// <summary>
-        /// Applies current volume and mute state to every source.
+        /// Applies current volume and mute state to the music source.
         /// </summary>
-        private void ApplyVolumes()
+        private void ApplyMusicVolume()
         {
             if (mMusicSource != null)
             {
                 mMusicSource.mute   = mMuted;
                 mMusicSource.volume = mMasterVolume * mMusicVolume;
             }
+        }
+
+        private void ApplySoundVolume()
+        {
             foreach (var pair in mSounds)
             {
                 pair.Value.Source.mute   = mMuted;
