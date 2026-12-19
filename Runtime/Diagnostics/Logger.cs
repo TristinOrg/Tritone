@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Tritone.Kernel;
 
 namespace Tritone.Diagnostics
@@ -26,7 +27,7 @@ namespace Tritone.Diagnostics
         /// <summary>
         /// Indicates whether this logger has released its sinks.
         /// </summary>
-        private bool mDisposed;
+        private volatile bool mDisposed;
 
         /// <summary>
         /// Initializes a logger with a minimum severity and one or more sinks.
@@ -94,13 +95,27 @@ namespace Tritone.Diagnostics
                 if (mDisposed)
                     return;
 
-                for (var i = mSinks.Length - 1; i >= 0; i--)
-                {
-                    if (mSinks[i] is IDisposable disposable)
-                        disposable.Dispose();
-                }
                 mDisposed = true;
             }
+
+            // Never hold the logging lock across external cleanup callbacks.
+            List<Exception> errors = null;
+            for (var i = mSinks.Length - 1; i >= 0; i--)
+            {
+                if (mSinks[i] is not IDisposable disposable)
+                    continue;
+                try
+                {
+                    disposable.Dispose();
+                }
+                catch (Exception exception)
+                {
+                    errors ??= new List<Exception>();
+                    errors.Add(exception);
+                }
+            }
+            if (errors != null)
+                throw new AggregateException("One or more log sinks failed to release.", errors);
         }
     }
 }

@@ -10,6 +10,24 @@ namespace Tritone.Kernel.Tests
     /// </summary>
     public sealed class LoggerTests
     {
+        [Test]
+        public void Dispose_ReleasesAllSinksEvenWhenOneFails()
+        {
+            RecordingLogSink first = new();
+            Logger logger = new(ELogLevel.Trace, first, new FailingLogSink());
+
+            Assert.Throws<AggregateException>(logger.Dispose);
+            Assert.IsTrue(first.Disposed);
+            Assert.IsFalse(logger.IsEnabled(ELogLevel.Error));
+            Assert.DoesNotThrow(logger.Dispose);
+        }
+
+        private sealed class FailingLogSink : ILogSink, IDisposable
+        {
+            public void Write(in LogEvent logEvent) { }
+            public void Dispose() => throw new InvalidOperationException("Expected sink failure.");
+        }
+
         /// <summary>
         /// Verifies that events below the configured minimum severity are ignored.
         /// </summary>
