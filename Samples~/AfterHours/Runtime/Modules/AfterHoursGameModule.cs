@@ -481,9 +481,8 @@ namespace AfterHours.Modules
         {
             var service = Context.Services.GetRequired<Tritone.Audio.IAudioService>();
             service.SoundVolume = Math.Max(0f, Math.Min(1f, value));
+            // Let the slider keep its pointer capture and persist once when leaving settings.
             Context.Settings.Service.SetFloat("sound-volume", service.SoundVolume);
-            Context.Settings.Service.Save();
-            Revision++;
         }
 
         public float GetSoundVolume() => Context.Services.GetRequired<Tritone.Audio.IAudioService>().SoundVolume;
@@ -528,7 +527,9 @@ namespace AfterHours.Modules
 
             var settings = Context.Settings.Service;
             profile.Language = settings.GetString("language", profile.Language);
-            _ = Context.Localization.SetLanguageAsync(profile.Language);
+            var audio = Context.Services.GetRequired<Tritone.Audio.IAudioService>();
+            audio.SoundVolume = Mathf.Clamp01(settings.GetFloat("sound-volume", audio.SoundVolume));
+            _ = ActivateLanguageAsync(profile.Language);
         }
 
         private void OnCaseResolved(CaseOutcome outcome)
@@ -634,6 +635,8 @@ namespace AfterHours.Modules
 
         private void SetScreen(string screen)
         {
+            if (mScreen == "settings" && screen != mScreen)
+                Context.Settings.Service.Save();
             mScreen = screen;
             mEvents.ScreenChanged.Publish(screen);
             Revision++;
