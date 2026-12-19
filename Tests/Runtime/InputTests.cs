@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using Tritone.Input;
 using Tritone.Kernel;
 using Tritone.Unity.Input;
 
@@ -30,6 +31,34 @@ namespace Tritone.Tests
             Assert.AreEqual(1, consumer.ButtonCount);
             Assert.AreEqual(0.5f, consumer.Axis);
             application.Stop();
+        }
+
+        [Test]
+        public void InputBindings_DisposeAndAddDuringDispatchWithoutSkippingOtherScopes()
+        {
+            TestInputSource source = new() { Button = true, Axis = 1f };
+            using var app = new GameApplicationBuilder().UseInput(source).Build();
+            app.Start();
+            var input = app.Services.GetRequired<IInputService>();
+            using var first = input.CreateScope();
+            using var second = input.CreateScope();
+            List<string> calls = new();
+            first.BindButton("Jump", () =>
+            {
+                first.Dispose();
+                second.BindAxis("Move", _ => calls.Add("new"));
+            });
+            first.BindButton("Jump", () => Assert.Fail("A removed button was invoked."));
+            first.BindAxis("Move", _ => Assert.Fail("A removed axis was invoked."));
+            second.BindAxis("Move", _ => calls.Add("existing"));
+
+            app.Update(default);
+            CollectionAssert.AreEqual(new[] { "existing" }, calls);
+            app.Update(default);
+            CollectionAssert.AreEqual(new[] { "existing", "new" }, calls);
+
+            app.Stop();
+            Assert.Throws<ObjectDisposedException>(() => second.BindButton("Jump", () => { }));
         }
 
         private sealed class InputConsumer : ModuleBase

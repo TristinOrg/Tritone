@@ -21,6 +21,8 @@ namespace Tritone.Unity.Input
 
         // Indicates whether this module has stopped.
         private bool mStopped;
+        private int mDispatchDepth;
+        private bool mNeedsCompaction;
 
         /// <inheritdoc />
         public int Order => -1000;
@@ -55,22 +57,40 @@ namespace Tritone.Unity.Input
         /// <inheritdoc />
         public void Update(in FrameTime time)
         {
-            for (int i = 0, cnt = mButtons.Count; i < cnt; i++)
+            // Freeze both counts before callbacks can add bindings to either list.
+            var buttonCount = mButtons.Count;
+            var axisCount   = mAxes.Count;
+            mDispatchDepth++;
+            try
             {
-                var binding = mButtons[i];
-                if (mSource.GetButtonDown(binding.Action))
-                    binding.ButtonCallback.Invoke();
+                for (var i = 0; i < buttonCount && !mStopped; i++)
+                {
+                    var binding = mButtons[i];
+                    if (!binding.Removed && mSource.GetButtonDown(binding.Action))
+                        binding.ButtonCallback.Invoke();
+                }
+                for (var i = 0; i < axisCount && !mStopped; i++)
+                {
+                    var binding = mAxes[i];
+                    if (binding.Removed)
+                        continue;
+                    var value = mSource.GetAxis(binding.Action);
+                    if (Math.Abs(value) < binding.DeadZone)
+                        value = 0.0f;
+                    if (Math.Abs(value - binding.LastValue) < binding.DeadZone)
+                        continue;
+                    binding.LastValue = value;
+                    binding.AxisCallback.Invoke(value);
+                }
             }
-            for (int i = 0, cnt = mAxes.Count; i < cnt; i++)
+            finally
             {
-                var binding = mAxes[i];
-                var value   = mSource.GetAxis(binding.Action);
-                if (Math.Abs(value) < binding.DeadZone)
-                    value = 0.0f;
-                if (Math.Abs(value - binding.LastValue) < binding.DeadZone)
-                    continue;
-                binding.LastValue = value;
-                binding.AxisCallback.Invoke(value);
+                if (--mDispatchDepth == 0 && mNeedsCompaction)
+                {
+                    mButtons.RemoveAll(static binding => binding.Removed);
+                    mAxes.RemoveAll(static binding => binding.Removed);
+                    mNeedsCompaction = false;
+                }
             }
         }
 
@@ -87,6 +107,8 @@ namespace Tritone.Unity.Input
         /// </summary>
         internal void Add(InputBinding binding)
         {
+            if (mStopped)
+                throw new ObjectDisposedException(nameof(InputModule));
             (binding.AxisCallback == null ? mButtons : mAxes).Add(binding);
         }
 
@@ -95,13 +117,14 @@ namespace Tritone.Unity.Input
         /// </summary>
         internal void Remove(InputBinding binding)
         {
-            var bindings = binding.AxisCallback == null ? mButtons : mAxes;
-            var index    = bindings.IndexOf(binding);
-            if (index < 0)
+            if (mDispatchDepth > 0)
+            {
+                binding.Removed  = true;
+                mNeedsCompaction = true;
                 return;
-            var last      = bindings.Count - 1;
-            bindings[index] = bindings[last];
-            bindings.RemoveAt(last);
+            }
+
+            (binding.AxisCallback == null ? mButtons : mAxes).Remove(binding);
         }
     }
 
@@ -115,6 +138,7 @@ namespace Tritone.Unity.Input
         internal readonly Action<float> AxisCallback;
         internal readonly float DeadZone;
         internal float LastValue;
+        internal bool Removed;
 
         internal InputBinding(string action, Action callback)
         {

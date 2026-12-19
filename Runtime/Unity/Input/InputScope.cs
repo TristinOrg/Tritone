@@ -49,8 +49,8 @@ namespace Tritone.Unity.Input
         {
             if (mDisposed)
                 throw new ObjectDisposedException(nameof(InputScope));
-            mBindings.Add(binding);
             mModule.Add(binding);
+            mBindings.Add(binding);
         }
 
         private static void Validate(string action, Delegate callback)
