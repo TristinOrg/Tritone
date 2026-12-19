@@ -46,11 +46,6 @@ namespace Tritone.Diagnostics
         private double mElapsed;
 
         /// <summary>
-        /// Stores accumulated frame duration in seconds.
-        /// </summary>
-        private double mTotalFrameTime;
-
-        /// <summary>
         /// Stores the minimum frame duration in seconds.
         /// </summary>
         private double mMinimumFrameTime;
@@ -106,7 +101,6 @@ namespace Tritone.Diagnostics
         {
             var frameTime = Math.Max(0.0, time.UnscaledDeltaTime);
             mElapsed          += frameTime;
-            mTotalFrameTime   += frameTime;
             mMinimumFrameTime  = Math.Min(mMinimumFrameTime, frameTime);
             mMaximumFrameTime  = Math.Max(mMaximumFrameTime, frameTime);
             mFrameCount++;
@@ -114,8 +108,8 @@ namespace Tritone.Diagnostics
             if (mElapsed < mSampleWindow)
                 return;
 
-            var average = mFrameCount > 0 ? mTotalFrameTime / mFrameCount : 0.0;
-            var fps     = mElapsed > 0.0 ? mFrameCount / mElapsed : 0.0;
+            var average = mElapsed / mFrameCount;
+            var fps     = mFrameCount / mElapsed;
             var sceneEntityCount = mScenes.ActiveModuleType != null ? mEntities.Scene.Count : 0;
             Snapshot = new RuntimeDiagnosticSnapshot(mApplication.State, mScenes.ActiveModuleType?.Name, mFlows.ActiveFlowType?.Name, mEntities.Application.Count, sceneEntityCount, fps, average * 1000.0, mMinimumFrameTime * 1000.0, mMaximumFrameTime * 1000.0, time.FrameIndex);
             ResetSample();
@@ -138,7 +132,6 @@ namespace Tritone.Diagnostics
         private void ResetSample()
         {
             mElapsed          = 0.0;
-            mTotalFrameTime   = 0.0;
             mMinimumFrameTime = double.MaxValue;
             mMaximumFrameTime = 0.0;
             mFrameCount       = 0;
