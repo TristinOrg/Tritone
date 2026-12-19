@@ -30,6 +30,9 @@ namespace Tritone.Tweening
         // Stores the first never-used scheduler slot.
         private int mHighWaterMark;
 
+        // Resume after the sequence that exhausted the previous frame budget.
+        private int mNextScanIndex;
+
         // Stores the next unique non-zero identifier.
         private ulong mNextId;
 
@@ -185,8 +188,13 @@ namespace Tritone.Tweening
 
             var remainingSteps = mMaxStepsPerUpdate;
             var scanLength     = mHighWaterMark;
-            for (var i = 0; i < scanLength; i++)
+            var start = mNextScanIndex;
+            mNextScanIndex = 0;
+            for (var offset = 0; offset < scanLength; offset++)
             {
+                var i = start + offset;
+                if (i >= scanLength)
+                    i -= scanLength;
                 if (!mEntries[i].Active ||
                     mEntries[i].Paused ||
                     mEntries[i].CreatedUpdate == mUpdateVersion)
@@ -197,10 +205,12 @@ namespace Tritone.Tweening
                     : Math.Max(0.0, time.UnscaledDeltaTime);
                 if (mEntries[i].Sequence == null)
                     ProcessDirect(i, delta);
-                else
+                else if (remainingSteps > 0)
+                {
                     ProcessSequence(i, delta, ref remainingSteps);
-                if (remainingSteps == 0)
-                    break;
+                    if (remainingSteps == 0 && i + 1 < scanLength)
+                        mNextScanIndex = i + 1;
+                }
             }
 
             if (remainingSteps == 0)

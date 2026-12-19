@@ -12,6 +12,24 @@ namespace Tritone.Kernel.Tests
     public sealed class TweenTests
     {
         [Test]
+        public void Update_StepLimitDoesNotStarveOtherSequencesOrDirectTweens()
+        {
+            using var application = new GameApplicationBuilder().UseTweens(maxStepsPerUpdate: 1).Build();
+            application.Start();
+            using var tweens = application.Services.GetRequired<ITweenService>().CreateScope();
+            var callbacks = 0;
+            var updates = 0;
+            tweens.Play(new TweenSequence(TweenStep.Delay(0)), -1);
+            tweens.Play(new TweenSequence(TweenStep.Call(() => callbacks++)));
+            tweens.Play(0, 1, 10, _ => updates++);
+
+            Update(application, 1, 1);
+            Update(application, 1, 1);
+            Assert.AreEqual(1, callbacks);
+            Assert.AreEqual(2, updates);
+        }
+
+        [Test]
         public void Sequence_PausingFromSetterOrCallbackStopsAtCurrentStep()
         {
             using var application = CreateApplication(out var tweens);
