@@ -20,7 +20,7 @@ namespace Tritone.Tests
         [Test]
         public void SetLanguage_ReselectingCurrentLanguageSupersedesPendingLoad()
         {
-            LocalizationAssetProvider provider = new();
+            using LocalizationAssetProvider provider = new();
             using var application = new GameApplicationBuilder()
                 .UseAssets(provider)
                 .UseTables()
@@ -45,8 +45,8 @@ namespace Tritone.Tests
         [Test]
         public void LocalizationService_SwitchesTablesAndFallsBackToKey()
         {
-            LocalizationAssetProvider provider = new();
-            var application = new GameApplicationBuilder()
+            using LocalizationAssetProvider provider = new();
+            using var application = new GameApplicationBuilder()
                 .UseAssets(provider)
                 .UseTables()
                 .UseLocalization("en")
@@ -67,7 +67,7 @@ namespace Tritone.Tests
         /// <summary>
         /// Provides deterministic JSON language table assets.
         /// </summary>
-        private sealed class LocalizationAssetProvider : IAssetProvider
+        private sealed class LocalizationAssetProvider : IAssetProvider, IDisposable
         {
             // Stores stable text assets by provider path.
             private readonly Dictionary<string, TextAsset> mAssets = new()
@@ -98,6 +98,14 @@ namespace Tritone.Tests
             public void Release(object asset)
             {
                 ReleaseCount++;
+            }
+
+            /// <inheritdoc />
+            public void Dispose()
+            {
+                foreach (var asset in mAssets.Values)
+                    UnityEngine.Object.DestroyImmediate(asset);
+                mAssets.Clear();
             }
         }
     }
