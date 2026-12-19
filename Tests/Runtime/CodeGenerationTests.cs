@@ -479,5 +479,25 @@ namespace Tritone.Tests
             Assert.IsFalse(File.Exists(Path.Combine(mOutputPath, "RoleTable.Generated.cs")));
             Assert.IsTrue(File.Exists(table));
         }
+
+        [TestCase("../other.json", "TRT-TABLE-4002")]
+        [TestCase(@"sub\..\..\other.json", "TRT-TABLE-4002")]
+        [TestCase("/other.json", "TRT-TABLE-4002")]
+        [TestCase("Roles.csv", "TRT-TABLE-4001")]
+        public void Tables_DataFileCannotEscapeOrOverwriteSources(string file, string error)
+        {
+            var path = Path.Combine(mOutputPath, "Roles.csv");
+            Directory.CreateDirectory(mOutputPath);
+            File.WriteAllText(path, "Id\nint\n1");
+            var schema = CreateSourceSchema(path);
+            schema.Tables[0].DataFile = file;
+
+            var result = TableCodeGenerator.Compile(schema);
+
+            Assert.IsFalse(result.Succeeded);
+            Assert.IsTrue(ContainsDiagnostic(result.Diagnostics, error));
+            Assert.AreEqual("Id\nint\n1", File.ReadAllText(path));
+            Assert.AreEqual(1, Directory.GetFiles(mOutputPath).Length);
+        }
     }
 }

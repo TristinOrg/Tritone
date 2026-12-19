@@ -38,7 +38,7 @@ namespace Tritone.Editor.Tables
                 builder.Append('\n');
             }
             builder.Append("  ]\n}\n");
-            return new TableGeneratedFile(Path.Combine(output, fileName), builder.ToString());
+            return new TableGeneratedFile(Path.Combine(output, fileName.Replace('\\', '/')), builder.ToString());
         }
     }
 }

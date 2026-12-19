@@ -72,6 +72,11 @@ namespace Tritone.Editor.Tables
             var paths            = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var table in tables)
             {
+                if (!string.IsNullOrWhiteSpace(table?.Source))
+                    paths.Add(Path.GetFullPath(table.Source));
+            }
+            foreach (var table in tables)
+            {
                 var source     = ReadSource(table, diagnostics);
                 var definition = InferDefinition(table, source, diagnostics, out source, out var inferred);
                 if (!ValidateDefinition(definition, inferred, tableDefinitions, diagnostics, out var fieldTypes))
@@ -258,6 +263,14 @@ namespace Tritone.Editor.Tables
             if (string.IsNullOrWhiteSpace(table.Path))
             {
                 diagnostics.Error("TRT-TABLE-2104", $"Table '{table.Name}' requires a runtime asset path.", new TableSourceLocation(table.Source, 0, 0));
+            }
+            if (!string.IsNullOrWhiteSpace(table.DataFile))
+            {
+                var relative = table.DataFile.Replace('\\', '/');
+                if (Path.IsPathRooted(relative) || relative.Contains(":") || Array.Exists(relative.Split('/'),
+                        part => string.IsNullOrWhiteSpace(part) || part == ".." || part == "."))
+                    diagnostics.Error("TRT-TABLE-4002", $"Table '{table.Name}' data file must be relative to the data output directory.",
+                                      new TableSourceLocation(table.Source, 0, 0));
             }
             if (table.Fields == null || table.Fields.Length == 0)
             {
@@ -471,7 +484,7 @@ namespace Tritone.Editor.Tables
             var fullPath = Path.GetFullPath(file.Path);
             if (!paths.Add(fullPath))
             {
-                diagnostics.Error("TRT-TABLE-4001", $"Generated output path '{file.Path}' is duplicated.", new TableSourceLocation(file.Path, 0, 0));
+                diagnostics.Error("TRT-TABLE-4001", $"Generated output path '{file.Path}' conflicts with another output or a table source.", new TableSourceLocation(file.Path, 0, 0));
                 return;
             }
             outputs.Add((fullPath, file.Content));
