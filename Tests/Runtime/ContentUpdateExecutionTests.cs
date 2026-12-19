@@ -303,6 +303,33 @@ namespace Tritone.Tests
             Assert.IsTrue(testModule.ReleaseLogin(asset));
         }
 
+        [UnityTest]
+        public IEnumerator UpdateAsync_RejectsConflictingFileAndDirectoryBeforeDownloading()
+        {
+            return RunAsync(async () =>
+            {
+                var bytes = new byte[] { 1 };
+                var source = new MemoryContentUpdateSource(mSerializer);
+                var settings = new ContentUpdateSettings(mRootPath);
+                var updater = new ContentUpdater(settings, source, mSerializer);
+                var manifest = new ContentManifest("1",
+                    new[] { CreateBundle("a", "ui", bytes), CreateBundle("b", "ui/icons", bytes) },
+                    Array.Empty<ContentAsset>());
+                source.SetContent(manifest, "ui", bytes);
+
+                try
+                {
+                    await updater.UpdateAsync();
+                    Assert.Fail("Overlapping file names must fail validation.");
+                }
+                catch (InvalidOperationException)
+                {
+                    Assert.AreEqual(0, source.DownloadCount);
+                    Assert.IsFalse(Directory.Exists(settings.TransactionPath));
+                }
+            });
+        }
+
         /// <summary>
         /// Advances one asynchronous test without blocking the Unity synchronization context.
         /// </summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace Tritone.Content
@@ -60,6 +61,30 @@ namespace Tritone.Content
                 throw new InvalidOperationException($"Bundle file '{fileName}' conflicts with private update storage.");
 
             return ResolveRelativePath(relativePath);
+        }
+
+        // Validate the entire set before opening any downloads. A portable content tree
+        // must work on case-insensitive volumes even when built on a case-sensitive host.
+        internal void ValidateBundlePaths(ContentManifest manifest)
+        {
+            var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var bundles = manifest.Bundles;
+            for (var i = 0; i < bundles.Count; i++)
+            {
+                var name = bundles[i].FileName;
+                ResolveBundlePath(name);
+                if (!files.Add(name))
+                    throw new InvalidOperationException($"Content file '{name}' differs from another file only by case.");
+            }
+
+            foreach (var file in files)
+            {
+                for (var i = file.IndexOf('/'); i >= 0; i = file.IndexOf('/', i + 1))
+                {
+                    if (files.Contains(file.Substring(0, i)))
+                        throw new InvalidOperationException($"A parent of '{file}' is already a bundle file.");
+                }
+            }
         }
 
         private static bool IsSameOrChild(string path, string parent)

@@ -89,6 +89,7 @@ namespace Tritone.Content
             var remoteContent = await mSource.GetManifestAsync(cancellationToken);
             var remoteManifest = mSerializer.Deserialize(remoteContent) ??
                                  throw new InvalidDataException("The manifest serializer returned null.");
+            mSettings.ValidateBundlePaths(remoteManifest);
             var plan = ContentUpdatePlanner.CreatePlan(localManifest,
                                                        remoteManifest,
                                                        CanReuseLocalFile);
