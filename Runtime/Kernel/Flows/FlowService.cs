@@ -24,7 +24,8 @@ namespace Tritone.Flows
         private Type mActiveFlowType;
 
         // Stores the shared task for the transition in progress.
-        private Task<IFlow> mTransition;
+        private TaskCompletionSource<IFlow> mTransition;
+        private bool mActiveExited;
 
         // Stores the target type of the transition in progress.
         private Type mTransitionTarget;
@@ -77,7 +78,7 @@ namespace Tritone.Flows
             if (mTransition != null)
             {
                 if (mTransitionTarget == flowType)
-                    return mTransition;
+                    return mTransition.Task;
                 throw new InvalidOperationException(
                     $"Cannot enter flow '{flowType.FullName}' while " +
                     $"'{mTransitionTarget.FullName}' is entering.");
@@ -88,7 +89,7 @@ namespace Tritone.Flows
             TaskCompletionSource<IFlow> completion = new(
                 TaskCreationOptions.RunContinuationsAsynchronously);
             mTransitionTarget = flowType;
-            mTransition       = completion.Task;
+            mTransition       = completion;
             _ = RunTransitionAsync(
                 registration,
                 cancellationToken,
@@ -125,24 +126,25 @@ namespace Tritone.Flows
             if (mDisposed)
                 return;
 
-            mLifetime.Cancel();
-            try
-            {
-                mTransition?.GetAwaiter().GetResult();
-            }
-            catch
-            {
-                // Transition cleanup and rollback are completed before its task faults.
-            }
-
             mDisposed = true;
+            // EnterAsync can need another Unity frame. Never wait for it on the application thread.
+            mTransition?.TrySetCanceled();
+            mTransition       = null;
+            mTransitionTarget = null;
             try
             {
-                ReleaseActiveFlow();
+                mLifetime.Cancel();
             }
             finally
             {
-                mLifetime.Dispose();
+                try
+                {
+                    ReleaseActiveFlow();
+                }
+                finally
+                {
+                    mLifetime.Dispose();
+                }
             }
         }
 
@@ -166,7 +168,7 @@ namespace Tritone.Flows
                 {
                     var result = await TransitionCoreAsync(
                         registration,
-                        linked.Token).ConfigureAwait(false);
+                        linked.Token);
                     mTransition       = null;
                     mTransitionTarget = null;
                     completion.TrySetResult(result);
@@ -197,15 +199,14 @@ namespace Tritone.Flows
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var previous     = mActiveFlow;
-            var previousExited = false;
-            IFlow target       = null;
+            var previous = mActiveFlow;
+            IFlow target = null;
             try
             {
                 if (previous != null)
                 {
                     previous.Exit();
-                    previousExited = true;
+                    mActiveExited = true;
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
@@ -215,7 +216,8 @@ namespace Tritone.Flows
                         $"Flow factory for '{registration.FlowType.FullName}' " +
                         "returned an invalid instance.");
 
-                await target.EnterAsync(cancellationToken).ConfigureAwait(false);
+                await target.EnterAsync(cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
             }
             catch (Exception transitionException)
             {
@@ -232,20 +234,22 @@ namespace Tritone.Flows
                     }
                 }
 
-                if (previousExited)
+                if (mActiveExited && !mDisposed)
                 {
                     try
                     {
-                        await previous.EnterAsync(
-                            CancellationToken.None).ConfigureAwait(false);
+                        await previous.EnterAsync(mLifetime.Token);
+                        mActiveExited = false;
                     }
                     catch (Exception rollbackException)
                     {
+                        mActiveExited   = false;
                         mActiveFlow     = null;
                         mActiveFlowType = null;
                         try
                         {
-                            previous.Dispose();
+                            if (!mDisposed)
+                                previous.Dispose();
                         }
                         catch (Exception exception)
                         {
@@ -271,6 +275,7 @@ namespace Tritone.Flows
             }
 
             // The transition is committed. A cleanup failure must not roll it back.
+            mActiveExited   = false;
             mActiveFlow     = target;
             mActiveFlowType = registration.FlowType;
             previous?.Dispose();
@@ -283,6 +288,8 @@ namespace Tritone.Flows
         private void ReleaseActiveFlow()
         {
             var flow        = mActiveFlow;
+            var exited      = mActiveExited;
+            mActiveExited   = false;
             mActiveFlow     = null;
             mActiveFlowType = null;
             if (flow == null)
@@ -290,7 +297,8 @@ namespace Tritone.Flows
 
             try
             {
-                flow.Exit();
+                if (!exited)
+                    flow.Exit();
             }
             finally
             {

@@ -13,6 +13,41 @@ namespace Tritone.Kernel.Tests
     public sealed class FlowTests
     {
         [Test]
+        public void Stop_CancelsPendingEntryWithoutBlockingOrReenteringPreviousFlow()
+        {
+            List<string> events = new();
+            TaskCompletionSource<bool> entry = new();
+            using var application = new GameApplicationBuilder()
+                .AddFlow(() => new FirstFlow(events))
+                .AddFlow(() => new PendingFlow(events, entry.Task))
+                .Build();
+            application.Start();
+            var flows = application.Services.GetRequired<IFlowService>();
+            flows.SwitchAsync<FirstFlow>().GetAwaiter().GetResult();
+            var pending = flows.SwitchAsync(typeof(PendingFlow));
+
+            application.Stop();
+            Assert.IsTrue(pending.IsCanceled);
+            Assert.IsFalse(flows.IsSwitching);
+            entry.SetResult(true);
+            Assert.IsNull(flows.ActiveFlowType);
+            CollectionAssert.AreEqual(new[] { "First.Enter", "First.Exit", "First.Dispose",
+                                              "Pending.Dispose" }, events);
+        }
+
+        private sealed class PendingFlow : RecordingFlow
+        {
+            private readonly Task mEntry;
+
+            internal PendingFlow(List<string> events, Task entry) : base("Pending", events)
+            {
+                mEntry = entry;
+            }
+
+            public override Task EnterAsync(CancellationToken cancellationToken) => mEntry;
+        }
+
+        [Test]
         public void SwitchAsync_DisposalFailureDoesNotRollBackAnEnteredFlow()
         {
             List<string> events = new();
