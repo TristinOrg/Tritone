@@ -585,5 +585,20 @@ namespace Tritone.Tests
             Assert.IsTrue(ContainsDiagnostic(result.Diagnostics, "TRT-TABLE-3101"));
             Assert.AreEqual(1, Directory.GetFiles(mOutputPath).Length);
         }
+
+        [Test]
+        public void Tables_PrimitiveHandlersNormalizeValidValuesAndRejectOverflow()
+        {
+            Assert.IsFalse(PrimitiveTableFieldType.CreateBool().TryConvert("1", out _));
+            Assert.IsFalse(PrimitiveTableFieldType.CreateLong().TryConvert("9223372036854775808", out _));
+            Assert.IsFalse(PrimitiveTableFieldType.CreateInt().TryConvert("2147483648", out _));
+            Assert.IsFalse(PrimitiveTableFieldType.CreateFloat().TryConvert("NaN", out _));
+            Assert.IsFalse(PrimitiveTableFieldType.CreateDouble().TryConvert("Infinity", out _));
+            var strings = PrimitiveTableFieldType.CreateString();
+            Assert.IsTrue(strings.TryConvert("text", out var plain));
+            Assert.AreEqual("\"text\"", plain);
+            Assert.IsTrue(strings.TryConvert("prefix\"\\\n", out var escaped));
+            Assert.AreEqual("\"prefix\\\"\\\\\\n\"", escaped);
+        }
     }
 }

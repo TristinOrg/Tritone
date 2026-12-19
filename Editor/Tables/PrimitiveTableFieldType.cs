@@ -32,21 +32,8 @@ namespace Tritone.Editor.Tables
         /// <inheritdoc />
         public bool TryConvert(string rawValue, out string jsonValue)
         {
-            try
-            {
-                jsonValue = mConverter(rawValue);
-                return jsonValue != null;
-            }
-            catch (FormatException)
-            {
-                jsonValue = null;
-                return false;
-            }
-            catch (OverflowException)
-            {
-                jsonValue = null;
-                return false;
-            }
+            jsonValue = rawValue == null ? null : mConverter(rawValue);
+            return jsonValue != null;
         }
 
         /// <summary>Creates the built-in Boolean handler.</summary>
@@ -96,7 +83,7 @@ namespace Tritone.Editor.Tables
         /// <returns>The normalized JSON value.</returns>
         private static string ConvertBool(string value)
         {
-            return bool.Parse(value) ? "true" : "false";
+            return bool.TryParse(value, out var result) ? (result ? "true" : "false") : null;
         }
 
         /// <summary>Converts one Int32 value.</summary>
@@ -104,7 +91,8 @@ namespace Tritone.Editor.Tables
         /// <returns>The normalized JSON value.</returns>
         private static string ConvertInt(string value)
         {
-            return int.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture);
+            return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result)
+                ? result.ToString(CultureInfo.InvariantCulture) : null;
         }
 
         /// <summary>Converts one Int64 value.</summary>
@@ -112,7 +100,8 @@ namespace Tritone.Editor.Tables
         /// <returns>The normalized JSON value.</returns>
         private static string ConvertLong(string value)
         {
-            return long.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture);
+            return long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result)
+                ? result.ToString(CultureInfo.InvariantCulture) : null;
         }
 
         /// <summary>Converts one Single value.</summary>
@@ -120,8 +109,9 @@ namespace Tritone.Editor.Tables
         /// <returns>The normalized JSON value.</returns>
         private static string ConvertFloat(string value)
         {
-            var result = float.Parse(value, NumberStyles.Float, CultureInfo.InvariantCulture);
-            return float.IsNaN(result) || float.IsInfinity(result) ? null : result.ToString("R", CultureInfo.InvariantCulture);
+            return float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var result)
+                   && !float.IsNaN(result) && !float.IsInfinity(result)
+                ? result.ToString("R", CultureInfo.InvariantCulture) : null;
         }
 
         /// <summary>Converts one Double value.</summary>
@@ -129,8 +119,9 @@ namespace Tritone.Editor.Tables
         /// <returns>The normalized JSON value.</returns>
         private static string ConvertDouble(string value)
         {
-            var result = double.Parse(value, NumberStyles.Float, CultureInfo.InvariantCulture);
-            return double.IsNaN(result) || double.IsInfinity(result) ? null : result.ToString("R", CultureInfo.InvariantCulture);
+            return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var result)
+                   && !double.IsNaN(result) && !double.IsInfinity(result)
+                ? result.ToString("R", CultureInfo.InvariantCulture) : null;
         }
 
         /// <summary>Escapes one String value as a JSON token.</summary>
@@ -138,10 +129,18 @@ namespace Tritone.Editor.Tables
         /// <returns>The escaped JSON value.</returns>
         private static string ConvertString(string value)
         {
+            var start = 0;
+            while (start < value.Length && value[start] >= ' ' && value[start] != '"' && value[start] != '\\')
+                start++;
+            if (start == value.Length)
+                return "\"" + value + "\"";
+
             var builder = new StringBuilder(value.Length + 2);
             builder.Append('"');
-            foreach (var character in value)
+            builder.Append(value, 0, start);
+            for (var i = start; i < value.Length; i++)
             {
+                var character = value[i];
                 switch (character)
                 {
                     case '"': builder.Append("\\\""); break;
