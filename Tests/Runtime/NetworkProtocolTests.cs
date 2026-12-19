@@ -8,6 +8,21 @@ namespace Tritone.Tests
     /// </summary>
     public sealed class NetworkProtocolTests
     {
+        [Test]
+        public void TryReadHello_RejectsInvalidLengthsAndTrailingBytesWithoutReturningAProtocol()
+        {
+            NetworkProtocolDescriptor protocol = new("game", 1, 0, 0, "schema");
+            var frame = NetworkProtocolHandshakeFrame.CreateHello(in protocol);
+            System.Array.Resize(ref frame, frame.Length + 1);
+            Assert.IsFalse(NetworkProtocolHandshakeFrame.TryReadHello(frame, out var parsed));
+            Assert.IsFalse(parsed.IsValid);
+
+            // The first string length follows the signature and frame kind.
+            frame[11] = 128;
+            Assert.IsFalse(NetworkProtocolHandshakeFrame.TryReadHello(frame, out parsed));
+            Assert.IsFalse(parsed.IsValid);
+        }
+
         /// <summary>
         /// Verifies that overlapping minor version ranges are compatible in both directions.
         /// </summary>

@@ -137,10 +137,13 @@ namespace Tritone.Networking
                     compatibility = (ENetworkProtocolCompatibility)value;
                 }
 
-                protocol = ReadProtocol(reader);
-                return reader.Remaining == 0;
+                var parsed = ReadProtocol(reader);
+                if (reader.Remaining != 0)
+                    return false;
+                protocol = parsed;
+                return true;
             }
-            catch (Exception exception) when (exception is ArgumentException or IOException)
+            catch (Exception exception) when (exception is ArgumentException or IOException or InvalidDataException)
             {
                 protocol = default;
                 return false;
