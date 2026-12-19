@@ -103,7 +103,7 @@ namespace Tritone.Networking
                                                                    cancellationToken))
                 return await mModule.RequestAsync<TRequest, TResponse>(request,
                                                                        timeout,
-                                                                       linkedSource.Token);
+                                                                       linkedSource.Token).ConfigureAwait(false);
         }
 
         private async Task<TResponse> RequestLinkedAsync<TResponse>(
@@ -115,7 +115,7 @@ namespace Tritone.Networking
             using (CancellationTokenSource linkedSource =
                    CancellationTokenSource.CreateLinkedTokenSource(mCancellation.Token,
                                                                    cancellationToken))
-                return await mModule.RequestAsync(request, timeout, linkedSource.Token);
+                return await mModule.RequestAsync(request, timeout, linkedSource.Token).ConfigureAwait(false);
         }
     }
 }

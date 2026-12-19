@@ -15,6 +15,30 @@ namespace Tritone.Tests
     public sealed class NetworkTests
     {
         [Test]
+        public void RequestAsync_DoesNotSendCancelledRequestsAndCancelsPendingSendsOnStop()
+        {
+            MessageSerializer serializer = new();
+            serializer.Register(1, new RequestCodec());
+            TestTransport transport = new();
+            using var application = new GameApplicationBuilder().UseNetwork(serializer, transport).Build();
+            application.Start();
+            var service = application.Services.GetRequired<INetworkService>();
+            var timeout = TimeSpan.FromSeconds(30);
+            var cancelled = service.RequestAsync(new TestRequest(), timeout, new CancellationToken(true));
+            Assert.IsTrue(cancelled.IsCanceled);
+            Assert.IsNull(transport.LastSent);
+
+            var first = service.RequestAsync(new TestRequest(), timeout, default);
+            TaskCompletionSource<bool> blocked = new();
+            transport.SendTask = blocked.Task;
+            var second = service.RequestAsync(new TestRequest(), timeout, default);
+            application.Stop();
+            Assert.IsTrue(first.IsCanceled);
+            Assert.IsTrue(second.IsCanceled);
+            blocked.SetResult(true);
+        }
+
+        [Test]
         public void Heartbeat_ProcessesQueuedResponseBeforeCheckingTimeout()
         {
             MessageSerializer serializer = new();
@@ -417,6 +441,7 @@ namespace Tritone.Tests
         private sealed class TestTransport : INetworkTransport
         {
             internal byte[] LastSent;
+            internal Task SendTask = Task.CompletedTask;
             internal bool Disposed;
             internal int ConnectCount;
 
@@ -451,7 +476,7 @@ namespace Tritone.Tests
                     HandshakeCount++;
                     Push(NetworkProtocolHandshakeFrame.CreateResponse(in HandshakeProtocol, in clientProtocol));
                 }
-                return Task.CompletedTask;
+                return SendTask;
             }
 
             public Task DisconnectAsync()

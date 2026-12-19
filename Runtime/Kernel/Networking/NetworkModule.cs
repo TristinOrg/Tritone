@@ -131,6 +131,7 @@ namespace Tritone.Networking
         {
             mManualDisconnect = true;
             ResetReconnect();
+            CancelRequests();
             await mTransport.DisconnectAsync();
         }
 
@@ -140,14 +141,14 @@ namespace Tritone.Networking
             return mTransport.SendAsync(mSerializer.Serialize(message));
         }
 
-        public async Task<TResponse> RequestAsync<TRequest, TResponse>(
+        public Task<TResponse> RequestAsync<TRequest, TResponse>(
             TRequest request,
             TimeSpan timeout,
             CancellationToken cancellationToken)
             where TRequest : class, INetworkRequest
             where TResponse : class, INetworkResponse
         {
-            return await RequestCoreAsync<TResponse>(request, timeout, cancellationToken);
+            return RequestCoreAsync<TResponse>(request, timeout, cancellationToken);
         }
 
         public Task<TResponse> RequestAsync<TResponse>(
@@ -171,25 +172,43 @@ namespace Tritone.Networking
                 throw new ArgumentOutOfRangeException(nameof(timeout));
             EnsureHandshakeComplete();
 
-            var requestId = NextRequestId();
-            request.RequestId = requestId;
-            PendingRequest<TResponse> pending = new(requestId);
-            mRequests.Add(requestId, pending);
-            using (CancellationTokenSource timeoutSource = new(timeout))
-            using (CancellationTokenSource linkedSource =
-                   CancellationTokenSource.CreateLinkedTokenSource(timeoutSource.Token,
-                                                                   cancellationToken))
-            using (linkedSource.Token.Register(pending.Cancel))
+            cancellationToken.ThrowIfCancellationRequested();
+            using var timeoutSource = cancellationToken.CanBeCanceled
+                ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)
+                : new CancellationTokenSource();
+            timeoutSource.CancelAfter(timeout);
+
+            int requestId;
+            PendingRequest<TResponse> pending;
+            lock (mRequests)
             {
-                try
+                requestId = NextRequestId();
+                pending = new PendingRequest<TResponse>(requestId);
+                mRequests.Add(requestId, pending);
+            }
+
+            try
+            {
+                request.RequestId = requestId;
+                using var registration = timeoutSource.Token.Register(pending.Cancel);
+                timeoutSource.Token.ThrowIfCancellationRequested();
+                var send = mTransport.SendAsync(mSerializer.SerializeObject(request));
+                if (!send.IsCompleted && await Task.WhenAny(send, pending.Task).ConfigureAwait(false) != send)
                 {
-                    await mTransport.SendAsync(mSerializer.SerializeObject(request));
-                    return await pending.Task;
+                    // A blocked transport must not hold up cancellation or a completed response.
+                    _ = send.ContinueWith(task => { _ = task.Exception; },
+                                          CancellationToken.None,
+                                          TaskContinuationOptions.OnlyOnFaulted,
+                                          TaskScheduler.Default);
                 }
-                finally
-                {
+                else
+                    await send.ConfigureAwait(false);
+                return await pending.Task.ConfigureAwait(false);
+            }
+            finally
+            {
+                lock (mRequests)
                     mRequests.Remove(requestId);
-                }
             }
         }
 
@@ -270,11 +289,16 @@ namespace Tritone.Networking
         private void Dispatch(object message)
         {
             mHeartbeat?.Observe(message);
-            if (message is INetworkResponse response &&
-                mRequests.TryGetValue(response.RequestId, out var request))
+            if (message is INetworkResponse response)
             {
-                request.Complete(message);
-                return;
+                PendingRequest request;
+                lock (mRequests)
+                    mRequests.TryGetValue(response.RequestId, out request);
+                if (request != null)
+                {
+                    request.Complete(message);
+                    return;
+                }
             }
             mBindings.TryGetValue(message.GetType(), out var binding);
             while (binding != null)
@@ -412,9 +436,17 @@ namespace Tritone.Networking
 
         private void CancelRequests()
         {
-            foreach (var request in mRequests.Values)
+            PendingRequest[] pending;
+            lock (mRequests)
+            {
+                if (mRequests.Count == 0)
+                    return;
+                pending = new PendingRequest[mRequests.Count];
+                mRequests.Values.CopyTo(pending, 0);
+                mRequests.Clear();
+            }
+            foreach (var request in pending)
                 request.Cancel();
-            mRequests.Clear();
         }
     }
 
