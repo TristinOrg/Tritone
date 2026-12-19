@@ -27,12 +27,26 @@ namespace Tritone.Editor.Tables
             }
 
             var directories = (string[])schema.SourceDirectories.Clone();
-            Array.Sort(directories, StringComparer.OrdinalIgnoreCase);
+            Array.Sort(directories, ComparePaths);
             foreach (var directory in directories)
             {
-                DiscoverDirectory(directory, tables, diagnostics);
+                try
+                {
+                    DiscoverDirectory(directory, tables, diagnostics);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    diagnostics.Error("TRT-TABLE-1102", $"Could not scan table directory '{directory}': {exception.Message}",
+                                      new TableSourceLocation(directory, 0, 0));
+                }
             }
             return tables.ToArray();
+        }
+
+        private static int ComparePaths(string left, string right)
+        {
+            int order = StringComparer.OrdinalIgnoreCase.Compare(left, right);
+            return order != 0 ? order : StringComparer.Ordinal.Compare(left, right);
         }
 
         /// <summary>Discovers supported sources below one configured directory.</summary>
@@ -48,7 +62,7 @@ namespace Tritone.Editor.Tables
             }
             var root  = Path.GetFullPath(directory);
             var files = Directory.GetFiles(root, "*.*", SearchOption.AllDirectories);
-            Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+            Array.Sort(files, ComparePaths);
             var runtimeRoot = new DirectoryInfo(root).Name;
             foreach (var file in files)
             {

@@ -33,6 +33,12 @@ namespace Tritone.Editor.Tables
             Add(new TableDiagnostic(ETableDiagnosticSeverity.Error, code, message, location));
         }
 
+        internal void Append(TableDiagnosticCollection table)
+        {
+            mItems.AddRange(table.mItems);
+            HasErrors |= table.HasErrors;
+        }
+
         /// <summary>Copies all diagnostics into an immutable result array.</summary>
         /// <returns>The ordered diagnostic array.</returns>
         public TableDiagnostic[] ToArray()

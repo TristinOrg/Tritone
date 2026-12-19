@@ -59,53 +59,57 @@ namespace Tritone.Editor.Tables
 
         internal TableBuildResult Compile(TableSchema schema, bool removeObsoleteSources)
         {
-            var diagnostics = new TableDiagnosticCollection();
+            var allDiagnostics = new TableDiagnosticCollection();
             var outputs     = new List<(string Path, string Content)>();
-            var tables      = TableDirectoryDiscovery.Discover(schema, diagnostics);
-            ValidateSchema(schema, tables, diagnostics);
-            if (diagnostics.HasErrors)
-            {
-                return new TableBuildResult(false, false, diagnostics.ToArray());
-            }
+            var tables      = TableDirectoryDiscovery.Discover(schema, allDiagnostics);
+            ValidateSchema(schema, tables, allDiagnostics);
+            if (schema == null || tables.Length == 0 || string.IsNullOrWhiteSpace(schema.Namespace))
+                return new TableBuildResult(false, false, allDiagnostics.ToArray());
 
             var tableDefinitions = new Dictionary<string, TableDefinition>(StringComparer.Ordinal);
             var paths            = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var table in tables)
             {
-                if (!string.IsNullOrWhiteSpace(table?.Source))
+                if (File.Exists(table?.Source))
                     paths.Add(Path.GetFullPath(table.Source));
             }
             foreach (var table in tables)
             {
-                var source     = ReadSource(table, diagnostics);
-                var definition = InferDefinition(table, source, diagnostics, out source);
-                if (!ValidateDefinition(definition, source, tableDefinitions, diagnostics, out var fieldTypes))
+                var diagnostics = new TableDiagnosticCollection();
+                try
                 {
-                    continue;
+                    var source = ReadSource(table, diagnostics);
+                    if (diagnostics.HasErrors)
+                        continue;
+                    var definition = InferDefinition(table, source, diagnostics, out source);
+                    if (diagnostics.HasErrors ||
+                        !ValidateDefinition(definition, source, tableDefinitions, diagnostics, out var fieldTypes))
+                        continue;
+
+                    var compilation = CompileSource(definition, source, fieldTypes, diagnostics);
+                    if (compilation != null)
+                        foreach (var validator in mValidators)
+                            validator.Validate(compilation, diagnostics);
+
+                    if (diagnostics.HasErrors)
+                        continue;
+                    AddOutput(mCodeGenerator.Generate(schema, definition, fieldTypes), paths, outputs, diagnostics);
+                    if (compilation != null)
+                        AddOutput(mDataWriter.Generate(schema, compilation), paths, outputs, diagnostics);
                 }
-                AddOutput(mCodeGenerator.Generate(schema, definition, fieldTypes), paths, outputs, diagnostics);
-                if (source == null)
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
                 {
-                    continue;
+                    diagnostics.Error("TRT-TABLE-3005", $"Could not compile table '{table?.Name}': {exception.Message}",
+                                      new TableSourceLocation(table?.Source, 0, 0));
                 }
-                var compilation = CompileSource(definition, source, fieldTypes, diagnostics);
-                if (compilation == null)
+                finally
                 {
-                    continue;
-                }
-                foreach (var validator in mValidators)
-                {
-                    validator.Validate(compilation, diagnostics);
-                }
-                if (!diagnostics.HasErrors)
-                {
-                    AddOutput(mDataWriter.Generate(schema, compilation), paths, outputs, diagnostics);
+                    allDiagnostics.Append(diagnostics);
                 }
             }
-            if (diagnostics.HasErrors)
-            {
-                return new TableBuildResult(false, false, diagnostics.ToArray());
-            }
+            if (allDiagnostics.HasErrors)
+                return new TableBuildResult(false, false, allDiagnostics.ToArray());
+
             try
             {
                 var obsolete = removeObsoleteSources
@@ -113,12 +117,12 @@ namespace Tritone.Editor.Tables
                         "Table.Generated.cs", paths, "using System;", "using Tritone.Tables;")
                     : null;
                 var changed = GeneratedFileWriter.Commit(outputs, obsolete);
-                return new TableBuildResult(true, changed, diagnostics.ToArray());
+                return new TableBuildResult(true, changed, allDiagnostics.ToArray());
             }
             catch (Exception exception)
             {
-                diagnostics.Error("TRT-TABLE-5001", $"Generated output transaction failed: {exception.Message}", new TableSourceLocation(null, 0, 0));
-                return new TableBuildResult(false, false, diagnostics.ToArray());
+                allDiagnostics.Error("TRT-TABLE-5001", $"Generated output transaction failed: {exception.Message}", new TableSourceLocation(null, 0, 0));
+                return new TableBuildResult(false, false, allDiagnostics.ToArray());
             }
         }
 
@@ -138,7 +142,10 @@ namespace Tritone.Editor.Tables
                 diagnostics.Error("TRT-TABLE-3001", $"No table source reader supports '{table.Source}'.", new TableSourceLocation(table.Source, 0, 0));
                 return null;
             }
-            return reader.Read(table.Source, diagnostics);
+            var data = reader.Read(table.Source, diagnostics);
+            if (data == null && !diagnostics.HasErrors)
+                diagnostics.Error("TRT-TABLE-3006", "The table reader returned no data.", new TableSourceLocation(table.Source, 0, 0));
+            return data;
         }
 
         /// <summary>Infers fields from the source type row when no explicit fields are configured.</summary>
@@ -300,7 +307,7 @@ namespace Tritone.Editor.Tables
                 {
                     diagnostics.Error("TRT-TABLE-2203", $"Table '{table.Name}' field '{field.Name}' is reserved or duplicated.", nameLocation);
                 }
-                if (!mFieldTypes.TryGetValue(field.Type, out fieldTypes[i]))
+                if (string.IsNullOrWhiteSpace(field.Type) || !mFieldTypes.TryGetValue(field.Type, out fieldTypes[i]))
                 {
                     diagnostics.Error("TRT-TABLE-2204", $"Table '{table.Name}' field '{field.Name}' uses unregistered type '{field.Type}'.", typeLocation);
                 }

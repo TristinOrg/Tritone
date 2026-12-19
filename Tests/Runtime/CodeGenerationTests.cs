@@ -560,5 +560,30 @@ namespace Tritone.Tests
             result = TableCodeGenerator.Compile(CreateSourceSchema(path));
             Assert.AreEqual(4, GetDiagnostic(result.Diagnostics, "TRT-TABLE-2204").Location.Row);
         }
+
+        [Test]
+        public void Tables_CollectIndependentSchemaAndDataFailuresInOnePass()
+        {
+            Directory.CreateDirectory(mOutputPath);
+            var path = Path.Combine(mOutputPath, "Roles.csv");
+            File.WriteAllText(path, "Id\nint\nbad");
+            var schema = CreateSourceSchema(path);
+            schema.Tables = new[]
+            {
+                new TableDefinition
+                {
+                    Name = "Other", Path = "Tables/Other",
+                    Fields = new[] { new TableFieldDefinition { Name = "Id", Key = true } }
+                },
+                schema.Tables[0]
+            };
+
+            var result = TableCodeGenerator.Compile(schema);
+
+            Assert.IsFalse(result.Succeeded);
+            Assert.IsTrue(ContainsDiagnostic(result.Diagnostics, "TRT-TABLE-2204"));
+            Assert.IsTrue(ContainsDiagnostic(result.Diagnostics, "TRT-TABLE-3101"));
+            Assert.AreEqual(1, Directory.GetFiles(mOutputPath).Length);
+        }
     }
 }
