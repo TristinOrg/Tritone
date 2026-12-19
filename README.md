@@ -961,7 +961,7 @@ Game modules continue using the same API:
 var prefab = await LoadAssetAsync<GameObject>("UI/LoginWindow");
 ```
 
-The registry validates missing dependencies and cycles once, then precomputes a unique dependency-first load order. Assets share loaded bundles and in-flight bundle requests. Releasing the final asset unloads its root bundle and dependencies in reverse order. The registry becomes immutable after provider construction; feature code may compose registrations before that point without editing a central ScriptableObject. `FileAssetBundleSource` is the local first-stage source. A later remote source can implement `IAssetBundleSource` without changing AssetModule or gameplay calls.
+The registry validates missing dependencies and cycles once, then computes and caches a dependency-first load order on the first request for each root bundle. Assets share loaded bundles and in-flight bundle requests. Releasing the final asset unloads its root bundle and dependencies in reverse order. The registry becomes immutable after provider construction; feature code may compose registrations before that point without editing a central ScriptableObject. `FileAssetBundleSource` is the local first-stage source. A later remote source can implement `IAssetBundleSource` without changing AssetModule or gameplay calls.
 
 
 ## Content update planning
@@ -1052,6 +1052,8 @@ public sealed class StartupModule : ModuleBase
 Use `await UpdateContentAsync(OnContentProgress)` instead when the caller already owns an asynchronous startup flow. Stopping the module automatically cancels its request. The shared updater serializes concurrent checks, streams downloads directly to temporary files, verifies exact size and lowercase SHA-256, and only then enters its non-cancellable commit stage.
 
 The transaction keeps backups and creation markers beneath `.tritone-update`. A failed verification leaves active files untouched. A failed commit restores every replaced or removed file and the previous manifest. If the process terminates during commit, the next update check recovers the unfinished transaction before contacting the server. An update gate rejects the operation while old assets are loaded or loading, blocks new loads during the transaction, and activates the new manifest only after every bundle operation succeeds.
+
+Checks for the same installation directory run one at a time within a process. Before reusing an installed file, the updater streams it from disk and checks its size and SHA-256 hash. This adds local reads even when the manifest is unchanged and repairs same-size corruption without redownloading intact bundles. Module completion callbacks can immediately load the active version. Custom startup code can call `settings.LoadInstalledManifest(serializer)` to recover interrupted transactions before reading the manifest.
 
 The installed manifest is loaded during application construction, so an existing verified version remains available when the remote check fails. Run content updates before loading content assets; changing files on disk cannot replace AssetBundles or prefab instances that are already in memory.
 

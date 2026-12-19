@@ -641,7 +641,7 @@ var provider = new AssetBundleAssetProvider(registry, source);
 builder.UseAssets(provider);
 ```
 
-游戏模块仍使用相同的 `LoadAssetAsync<GameObject>("UI/LoginWindow")` API。注册表会检查缺失依赖和循环，并预先计算确定的依赖优先加载顺序。资源会共享已加载 Bundle 和进行中的 Bundle 请求；最后一个资源释放后，会按逆序卸载根 Bundle 及其依赖。创建提供器后注册表不可再变更。`FileAssetBundleSource` 是本地第一阶段来源，远程来源可实现 `IAssetBundleSource` 而不必修改运行模块。
+游戏模块仍使用相同的 `LoadAssetAsync<GameObject>("UI/LoginWindow")` API。注册表会检查缺失依赖和循环，并在首次请求每个根资源包时计算和缓存依赖优先的加载顺序。资源会共享已加载 Bundle 和进行中的 Bundle 请求；最后一个资源释放后，会按逆序卸载根 Bundle 及其依赖。创建提供器后注册表不可再变更。`FileAssetBundleSource` 是本地第一阶段来源，远程来源可实现 `IAssetBundleSource` 而不必修改运行模块。
 
 ## 内容更新规划与事务式更新
 
@@ -650,6 +650,8 @@ builder.UseAssets(provider);
 通过 `UseContentAssets(options)` 同时配置远程更新和本地 AssetBundle 加载；此时不要另外调用 `UseAssets`。模块可用 `StartContentUpdate` 启动更新，或在已有异步启动流程中等待 `UpdateContentAsync`。模块停止会取消请求。
 
 更新器串行执行并发检查，将下载流写入临时文件，验证精确大小和小写 SHA-256 后才进入不可取消的提交阶段。事务在 `.tritone-update` 下保存备份和创建标记；验证失败不会影响活动文件，提交失败会恢复所有替换或删除文件以及旧清单。进程在提交期间退出时，下次检查会先恢复未完成事务。活动资源仍加载或正在加载时，更新门会拒绝操作；事务期间阻止新加载，所有 Bundle 操作成功后才激活新清单。
+
+同一进程内，指向相同安装目录的更新请求会排队执行。复用文件前会逐块读取并核对大小和 SHA-256。即使清单未变也会产生本地读取开销，从而识别大小未变的损坏文件，只重新下载需要修复的资源包。模块收到完成回调时即可加载已生效的资源。自定义启动流程可调用 `settings.LoadInstalledManifest(serializer)`，先恢复未完成的事务，再读取清单。
 
 应用构造时就会加载已安装清单，因此远程检查失败时仍可使用已有验证版本。请在加载内容资源之前完成更新，因为磁盘上的文件变化无法替换已经在内存中的 AssetBundle 或 Prefab 实例。
 
