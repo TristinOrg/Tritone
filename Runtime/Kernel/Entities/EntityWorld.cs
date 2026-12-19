@@ -22,6 +22,7 @@ namespace Tritone.Entities
 
         // Stores systems in stable execution order.
         private readonly IEntitySystem[] mSystems;
+        private int mStartedSystems;
 
         // Stores current generations by entity slot.
         private int[] mGenerations;
@@ -71,6 +72,24 @@ namespace Tritone.Entities
             }
 
             mSystems = CreateSystems(systems);
+            try
+            {
+                // Include a partially initialized system, but never shut down an untouched one.
+                while (mStartedSystems < mSystems.Length)
+                    mSystems[mStartedSystems++].Initialize(this);
+            }
+            catch (Exception startup)
+            {
+                try
+                {
+                    Dispose();
+                }
+                catch (Exception cleanup)
+                {
+                    throw new AggregateException("Entity system startup and cleanup failed.", startup, cleanup);
+                }
+                throw;
+            }
         }
 
         /// <summary>
@@ -218,7 +237,7 @@ namespace Tritone.Entities
         /// <param name="time">The immutable timing data for the current frame.</param>
         internal void Update(in FrameTime time)
         {
-            for (int i = 0, cnt = mSystems.Length; i < cnt; i++)
+            for (int i = 0; i < mStartedSystems && !mDisposed; i++)
                 mSystems[i].Update(in time);
         }
 
@@ -232,7 +251,7 @@ namespace Tritone.Entities
             mDisposed = true;
 
             List<Exception> errors = null;
-            for (int i = mSystems.Length - 1; i >= 0; i--)
+            for (int i = mStartedSystems - 1; i >= 0; i--)
             {
                 try
                 {
@@ -268,52 +287,30 @@ namespace Tritone.Entities
         }
 
         /// <summary>
-        /// Creates and initializes systems in stable order.
+        /// Creates systems in stable order.
         /// </summary>
         /// <param name="registrations">The system registrations for this world.</param>
-        /// <returns>The initialized systems in update order.</returns>
-        private IEntitySystem[] CreateSystems(EntitySystemRegistration[] registrations)
+        /// <returns>The systems in update order.</returns>
+        private static IEntitySystem[] CreateSystems(EntitySystemRegistration[] registrations)
         {
             IEntitySystem[] systems = new IEntitySystem[registrations.Length];
-            var count = 0;
-            try
+            for (int i = 0, cnt = registrations.Length; i < cnt; i++)
             {
-                for (int i = 0, cnt = registrations.Length; i < cnt; i++)
-                {
-                    var system = registrations[i].Factory();
-                    if (system == null || system.GetType() != registrations[i].SystemType)
-                        throw new InvalidOperationException(
-                            $"Entity system factory for '{registrations[i].SystemType.FullName}' returned an invalid instance.");
+                var system = registrations[i].Factory();
+                if (system == null || system.GetType() != registrations[i].SystemType)
+                    throw new InvalidOperationException(
+                        $"Entity system factory for '{registrations[i].SystemType.FullName}' returned an invalid instance.");
 
-                    var insertionIndex = count;
-                    while (insertionIndex > 0 &&
-                           systems[insertionIndex - 1].Order > system.Order)
-                    {
-                        systems[insertionIndex] = systems[insertionIndex - 1];
-                        insertionIndex--;
-                    }
-                    systems[insertionIndex] = system;
-                    count++;
-                }
-
-                for (int i = 0; i < count; i++)
-                    systems[i].Initialize(this);
-                return systems;
-            }
-            catch
-            {
-                for (int i = count - 1; i >= 0; i--)
+                var insertionIndex = i;
+                while (insertionIndex > 0 &&
+                       systems[insertionIndex - 1].Order > system.Order)
                 {
-                    try
-                    {
-                        systems[i]?.Shutdown();
-                    }
-                    catch
-                    {
-                    }
+                    systems[insertionIndex] = systems[insertionIndex - 1];
+                    insertionIndex--;
                 }
-                throw;
+                systems[insertionIndex] = system;
             }
+            return systems;
         }
 
         /// <summary>

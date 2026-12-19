@@ -11,6 +11,37 @@ namespace Tritone.Kernel.Tests
     public sealed class EntityTests
     {
         [Test]
+        public void Start_ShutsDownOnlyStartedSystemsAndReportsCleanupErrors()
+        {
+            List<string> events = new();
+            using var application = new GameApplicationBuilder()
+                .AddApplicationEntitySystem(() => new FailingSystem(events))
+                .AddApplicationEntitySystem(() => new RecordingSystem(events, 1))
+                .Build();
+
+            var failure = Assert.Throws<AggregateException>(application.Start);
+            Assert.AreEqual(2, failure.Flatten().InnerExceptions.Count);
+            CollectionAssert.AreEqual(new[] { "Record.Initialize", "Record.Shutdown" }, events);
+        }
+
+        private sealed class FailingSystem : RecordingSystem
+        {
+            internal FailingSystem(List<string> events) : base(events, 0) { }
+
+            public override void Initialize(EntityWorld world)
+            {
+                base.Initialize(world);
+                throw new InvalidOperationException("Expected initialization failure.");
+            }
+
+            public override void Shutdown()
+            {
+                base.Shutdown();
+                throw new InvalidOperationException("Expected cleanup failure.");
+            }
+        }
+
+        [Test]
         public void Query_RejectsUnusedCapacityAndRecycledIdentifiers()
         {
             using var application = CreateApplication();
