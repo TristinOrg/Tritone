@@ -283,7 +283,7 @@ namespace Tritone.Unity.Audio
         /// <summary>
         /// Stores one active sound source and its owned clip reference.
         /// </summary>
-        private sealed class SoundPlayback
+        private readonly struct SoundPlayback
         {
             // Stores the active reusable source.
             internal readonly AudioSource Source;
