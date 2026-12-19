@@ -49,9 +49,9 @@ namespace Tritone.Networking
         {
             if (pingFactory == null)
                 throw new ArgumentNullException(nameof(pingFactory));
-            if (intervalSeconds <= 0.0)
+            if (!IsFinite(intervalSeconds) || intervalSeconds <= 0.0)
                 throw new ArgumentOutOfRangeException(nameof(intervalSeconds));
-            if (timeoutSeconds <= intervalSeconds)
+            if (!IsFinite(timeoutSeconds) || timeoutSeconds <= intervalSeconds)
                 throw new ArgumentOutOfRangeException(nameof(timeoutSeconds));
             if (mHeartbeatFactory != null)
                 throw new InvalidOperationException("Heartbeat is already configured.");
@@ -75,11 +75,11 @@ namespace Tritone.Networking
         {
             if (maximumAttempts <= 0)
                 throw new ArgumentOutOfRangeException(nameof(maximumAttempts));
-            if (initialDelaySeconds < 0.0)
+            if (!IsFinite(initialDelaySeconds) || initialDelaySeconds < 0.0)
                 throw new ArgumentOutOfRangeException(nameof(initialDelaySeconds));
-            if (delayMultiplier < 1.0)
+            if (!IsFinite(delayMultiplier) || delayMultiplier < 1.0)
                 throw new ArgumentOutOfRangeException(nameof(delayMultiplier));
-            if (maximumDelaySeconds < initialDelaySeconds)
+            if (!IsFinite(maximumDelaySeconds) || maximumDelaySeconds < initialDelaySeconds)
                 throw new ArgumentOutOfRangeException(nameof(maximumDelaySeconds));
             if (Reconnect != null)
                 throw new InvalidOperationException("Automatic reconnection is already configured.");
@@ -102,7 +102,7 @@ namespace Tritone.Networking
         {
             if (Handshake != null)
                 throw new InvalidOperationException("A connection handshake is already configured.");
-            if (timeoutSeconds <= 0.0)
+            if (!IsFinite(timeoutSeconds) || timeoutSeconds <= 0.0)
                 throw new ArgumentOutOfRangeException(nameof(timeoutSeconds));
 
             Handshake = new NetworkProtocolHandshake(in protocol, TimeSpan.FromSeconds(timeoutSeconds));
@@ -124,6 +124,8 @@ namespace Tritone.Networking
             Handshake = handshake;
             return this;
         }
+
+        private static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
 
         internal IHeartbeatSession CreateHeartbeat(IMessageSerializer serializer,
                                                    INetworkTransport transport)

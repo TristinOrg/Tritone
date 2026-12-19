@@ -15,6 +15,18 @@ namespace Tritone.Tests
     public sealed class NetworkTests
     {
         [Test]
+        public void SessionOptions_RejectNonFiniteDurationsAndBackoff()
+        {
+            NetworkSessionOptions options = new();
+            Assert.Throws<ArgumentOutOfRangeException>(() => options.UseHeartbeat<Ping, Ping>(() => new Ping(), double.NaN));
+            Assert.Throws<ArgumentOutOfRangeException>(() => options.UseHeartbeat<Ping, Ping>(() => new Ping(), 1, double.PositiveInfinity));
+            Assert.Throws<ArgumentOutOfRangeException>(() => options.UseReconnect(initialDelaySeconds: double.NaN));
+            Assert.Throws<ArgumentOutOfRangeException>(() => options.UseReconnect(delayMultiplier: double.PositiveInfinity));
+            Assert.Throws<ArgumentOutOfRangeException>(() => options.UseReconnect(maximumDelaySeconds: double.NaN));
+            Assert.Throws<ArgumentOutOfRangeException>(() => options.UseProtocolHandshake(default, double.NaN));
+        }
+
+        [Test]
         public void Network_DispatchesOnUpdateAndSerializesSend()
         {
             MessageSerializer serializer = new();
