@@ -231,8 +231,7 @@ namespace AfterHours.Modules
                 return;
             _ = Context.Flows.SwitchAsync<DebriefFlow>();
             mEvents.CaseResolved.Publish(session.Outcome.Value);
-            mEvents.ScreenChanged.Publish("debrief");
-            Revision++;
+            SetScreen("debrief");
         }
 
         public void ReadResidentInterview()
@@ -307,7 +306,7 @@ namespace AfterHours.Modules
 
         public void SwitchToSystemsLab()
         {
-            if (mScreen == "office" && !mScreen.Equals("systems", StringComparison.Ordinal))
+            if (mScreen == "office")
                 Context.Scenes.SwitchModule<SystemsLabSceneModule>();
             SetScreen("systems");
             mEvents.TranscriptAdded.Publish("SYSTEMS LAB / PROFILE: RESOURCES / RELAY: OFFLINE");
@@ -569,7 +568,7 @@ namespace AfterHours.Modules
             else if (mScreen == "encounter")
                 UseSkill("basic-strike");
             else if (mScreen == "manual")
-                SetScreen("office");
+                ReturnToOfficeScreen();
         }
 
         private void ToggleManual()
