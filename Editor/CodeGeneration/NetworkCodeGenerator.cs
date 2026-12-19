@@ -52,9 +52,9 @@ namespace Tritone.Editor.CodeGeneration
             var registryPath = Path.Combine(outputPath, "NetworkMessages.Generated.cs");
             expectedFiles.Add(Path.GetFullPath(registryPath));
             outputs.Add((registryPath, BuildRegistry(schema)));
-            var changed = GeneratedFileWriter.Commit(outputs);
-            changed |= RemoveStaleFiles(outputPath, expectedFiles);
-            return changed;
+            var obsolete = GeneratedFileWriter.FindObsolete(outputPath, schema.Namespace, "Message.Generated.cs",
+                expectedFiles, "using Tritone.Messaging;", "using Tritone.Networking;");
+            return GeneratedFileWriter.Commit(outputs, obsolete);
         }
 
         private static string BuildMessage(string namespaceName,
@@ -264,26 +264,6 @@ namespace Tritone.Editor.CodeGeneration
         private static string Comma(int index, int count)
         {
             return index < count ? "," : "";
-        }
-
-        private static bool RemoveStaleFiles(string outputPath,
-                                             HashSet<string> expectedFiles)
-        {
-            if (!Directory.Exists(outputPath))
-                return false;
-            var changed = false;
-            var files   = Directory.GetFiles(outputPath, "*Message*.Generated.cs");
-            for (int i = 0, cnt = files.Length; i < cnt; i++)
-            {
-                if (expectedFiles.Contains(Path.GetFullPath(files[i])))
-                    continue;
-                File.Delete(files[i]);
-                var metaPath = files[i] + ".meta";
-                if (File.Exists(metaPath))
-                    File.Delete(metaPath);
-                changed = true;
-            }
-            return changed;
         }
 
         /// <summary>

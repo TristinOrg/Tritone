@@ -55,7 +55,9 @@ namespace Tritone.Editor.Tables
         /// <summary>Compiles one complete schema and commits no files when validation fails.</summary>
         /// <param name="schema">The schema to compile.</param>
         /// <returns>The structured build result.</returns>
-        public TableBuildResult Compile(TableSchema schema)
+        public TableBuildResult Compile(TableSchema schema) => Compile(schema, removeObsoleteSources: false);
+
+        internal TableBuildResult Compile(TableSchema schema, bool removeObsoleteSources)
         {
             var diagnostics = new TableDiagnosticCollection();
             var outputs     = new List<(string Path, string Content)>();
@@ -101,7 +103,11 @@ namespace Tritone.Editor.Tables
             }
             try
             {
-                var changed = GeneratedFileWriter.Commit(outputs);
+                var obsolete = removeObsoleteSources
+                    ? GeneratedFileWriter.FindObsolete(CSharpTableCodeGenerator.GetOutputPath(schema), schema.Namespace,
+                        "Table.Generated.cs", paths, "using System;", "using Tritone.Tables;")
+                    : null;
+                var changed = GeneratedFileWriter.Commit(outputs, obsolete);
                 return new TableBuildResult(true, changed, diagnostics.ToArray());
             }
             catch (Exception exception)

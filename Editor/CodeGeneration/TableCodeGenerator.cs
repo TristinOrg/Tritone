@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.IO;
 using Tritone.Editor.Tables;
 using UnityEditor;
 using UnityEngine;
@@ -14,9 +12,6 @@ namespace Tritone.Editor.CodeGeneration
     {
         /// <summary>Stores the conventional project schema path.</summary>
         private const string SchemaPath = "Assets/Tritone/Tables.json";
-
-        /// <summary>Stores the default generated source directory.</summary>
-        private const string DefaultOutputPath = "Assets/Generated/Tritone/Tables";
 
         /// <summary>Compiles configured tables and refreshes Unity when outputs changed.</summary>
         [MenuItem("Tritone/Generate/Tables")]
@@ -53,48 +48,7 @@ namespace Tritone.Editor.CodeGeneration
         /// <returns>The structured result.</returns>
         internal static TableBuildResult Compile(TableSchema schema)
         {
-            var result = TableCompiler.CreateDefault().Compile(schema);
-            if (!result.Succeeded)
-            {
-                return result;
-            }
-            var removed = RemoveStaleFiles(schema);
-            return new TableBuildResult(true, result.Changed || removed, result.Diagnostics);
-        }
-
-        /// <summary>Removes generated table sources no longer represented by the schema.</summary>
-        /// <param name="schema">The compiled schema.</param>
-        /// <returns>True when a stale source or metadata file was removed.</returns>
-        private static bool RemoveStaleFiles(TableSchema schema)
-        {
-            var outputPath = string.IsNullOrWhiteSpace(schema.OutputPath) ? DefaultOutputPath : schema.OutputPath;
-            if (!Directory.Exists(outputPath))
-            {
-                return false;
-            }
-            var expectedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var diagnostics   = new TableDiagnosticCollection();
-            var tables        = TableDirectoryDiscovery.Discover(schema, diagnostics);
-            foreach (var table in tables)
-            {
-                expectedFiles.Add(Path.GetFullPath(Path.Combine(outputPath, table.Name + "Table.Generated.cs")));
-            }
-            var changed = false;
-            foreach (var file in Directory.GetFiles(outputPath, "*Table.Generated.cs"))
-            {
-                if (expectedFiles.Contains(Path.GetFullPath(file)))
-                {
-                    continue;
-                }
-                File.Delete(file);
-                var metaPath = file + ".meta";
-                if (File.Exists(metaPath))
-                {
-                    File.Delete(metaPath);
-                }
-                changed = true;
-            }
-            return changed;
+            return TableCompiler.CreateDefault().Compile(schema, removeObsoleteSources: true);
         }
 
         /// <summary>Logs diagnostics with source coordinates through the Unity Console.</summary>
