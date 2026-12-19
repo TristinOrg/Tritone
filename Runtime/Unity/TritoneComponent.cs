@@ -39,11 +39,7 @@ namespace Tritone.Unity
         /// <returns>The registered module instance.</returns>
         protected TModule GetModule<TModule>() where TModule : class
         {
-            var application = TritoneBootstrap.Current;
-            if (application == null)
-                throw new InvalidOperationException("No running Tritone bootstrap is available.");
-
-            return application.Services.GetRequired<TModule>();
+            return GetApplication().Services.GetRequired<TModule>();
         }
 
         /// <summary>
@@ -53,7 +49,7 @@ namespace Tritone.Unity
         /// <returns>The opened window instance.</returns>
         protected TWindow OpenWindow<TWindow>() where TWindow : class
         {
-            return (TWindow)GetUIService().OpenWindow(typeof(TWindow));
+            return (TWindow)GetModule<IUIService>().OpenWindow(typeof(TWindow));
         }
 
         /// <summary>
@@ -63,7 +59,7 @@ namespace Tritone.Unity
         /// <returns>A task containing the opened window instance.</returns>
         protected async Task<TWindow> OpenWindowAsync<TWindow>() where TWindow : class
         {
-            return (TWindow)await GetUIService().OpenWindowAsync(typeof(TWindow));
+            return (TWindow)await GetModule<IUIService>().OpenWindowAsync(typeof(TWindow));
         }
 
         /// <summary>
@@ -71,7 +67,7 @@ namespace Tritone.Unity
         /// </summary>
         protected bool CloseWindow<TWindow>() where TWindow : class
         {
-            return GetUIService().CloseWindow(typeof(TWindow));
+            return GetModule<IUIService>().CloseWindow(typeof(TWindow));
         }
 
         /// <summary>
@@ -81,11 +77,7 @@ namespace Tritone.Unity
         /// <returns>The newly active module instance.</returns>
         protected TModule SwitchModule<TModule>() where TModule : class, IModule
         {
-            var application = TritoneBootstrap.Current;
-            if (application == null)
-                throw new InvalidOperationException("No running Tritone bootstrap is available.");
-
-            return application.SwitchModule<TModule>();
+            return GetApplication().SwitchModule<TModule>();
         }
 
         /// <summary>
@@ -99,12 +91,7 @@ namespace Tritone.Unity
                                                           Action<float> progress = null)
             where TModule : class, IModule
         {
-            var application = TritoneBootstrap.Current;
-            if (application == null)
-                throw new InvalidOperationException("No running Tritone bootstrap is available.");
-
-            return application.Services.GetRequired<ISceneService>()
-                              .SwitchAsync<TModule>(sceneName, progress);
+            return GetModule<ISceneService>().SwitchAsync<TModule>(sceneName, progress);
         }
 
         /// <summary>
@@ -113,7 +100,7 @@ namespace Tritone.Unity
         /// <param name="path">The audio clip asset path.</param>
         protected void PlayMusic(string path)
         {
-            GetAudioService().PlayMusic(path);
+            GetModule<IAudioService>().PlayMusic(path);
         }
 
         /// <summary>
@@ -123,7 +110,7 @@ namespace Tritone.Unity
         /// <returns>A handle that can stop the sound.</returns>
         protected AudioHandle PlaySound(string path)
         {
-            return GetAudioService().PlaySound(path);
+            return GetModule<IAudioService>().PlaySound(path);
         }
 
         /// <summary>
@@ -275,28 +262,10 @@ namespace Tritone.Unity
             return true;
         }
 
-        /// <summary>
-        /// Gets the configured application UI service.
-        /// </summary>
-        private static IUIService GetUIService()
+        private static GameApplication GetApplication()
         {
-            var application = TritoneBootstrap.Current;
-            if (application == null)
-                throw new InvalidOperationException("No running Tritone bootstrap is available.");
-
-            return application.Services.GetRequired<IUIService>();
-        }
-
-        /// <summary>
-        /// Gets the configured application audio service.
-        /// </summary>
-        /// <returns>The shared audio service.</returns>
-        private static IAudioService GetAudioService()
-        {
-            var application = TritoneBootstrap.Current;
-            if (application == null)
-                throw new InvalidOperationException("No running Tritone bootstrap is available.");
-            return application.Services.GetRequired<IAudioService>();
+            return TritoneBootstrap.Current ??
+                   throw new InvalidOperationException("No running Tritone bootstrap is available.");
         }
 
         /// <summary>
@@ -396,14 +365,7 @@ namespace Tritone.Unity
         /// </summary>
         private IPoolScope GetPoolScope()
         {
-            if (mPoolScope != null)
-                return mPoolScope;
-
-            var application = TritoneBootstrap.Current;
-            if (application == null)
-                throw new InvalidOperationException("No running Tritone bootstrap is available.");
-            mPoolScope = application.Services.GetRequired<IPoolService>().CreateScope();
-            return mPoolScope;
+            return mPoolScope ??= GetModule<IPoolService>().CreateScope();
         }
 
         /// <summary>
@@ -411,14 +373,7 @@ namespace Tritone.Unity
         /// </summary>
         private IAssetScope GetAssetScope()
         {
-            if (mAssetScope != null)
-                return mAssetScope;
-
-            var application = TritoneBootstrap.Current;
-            if (application == null)
-                throw new InvalidOperationException("No running Tritone bootstrap is available.");
-            mAssetScope = application.Services.GetRequired<IAssetService>().CreateScope();
-            return mAssetScope;
+            return mAssetScope ??= GetModule<IAssetService>().CreateScope();
         }
 
         /// <summary>
@@ -439,14 +394,7 @@ namespace Tritone.Unity
         /// <returns>The component-owned table scope.</returns>
         private ITableScope GetTableScope()
         {
-            if (mTableScope != null)
-                return mTableScope;
-
-            var application = TritoneBootstrap.Current;
-            if (application == null)
-                throw new InvalidOperationException("No running Tritone bootstrap is available.");
-            mTableScope = application.Services.GetRequired<ITableService>().CreateScope();
-            return mTableScope;
+            return mTableScope ??= GetModule<ITableService>().CreateScope();
         }
 
         /// <summary>
