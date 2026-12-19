@@ -396,6 +396,28 @@ namespace Tritone.Tests
             });
         }
 
+        [Test]
+        public void Provider_RestoresAnInterruptedInstallBeforeLoadingOfflineAssets()
+        {
+            var settings = new ContentUpdateSettings(mRootPath);
+            var previous = new ContentManifest("1",
+                new[] { CreateBundle("ui", "ui.bundle", new byte[] { 4 }) },
+                new[] { new ContentAsset("Login", "ui", "Assets/Login.prefab") });
+            Directory.CreateDirectory(settings.TransactionPath);
+            File.WriteAllText(Path.Combine(settings.TransactionPath, "manifest.backup"),
+                              mSerializer.Serialize(previous));
+            var source = new FakeBundleSource();
+            var login = new BundleTestAsset("Login");
+            source.AddAsset("ui", "Assets/Login.prefab", login);
+
+            var provider = new ContentAssetBundleProvider(settings, mSerializer, source);
+            var asset = provider.Load("Login", typeof(BundleTestAsset));
+
+            Assert.AreSame(login, asset);
+            Assert.IsFalse(Directory.Exists(settings.TransactionPath));
+            provider.Release(asset);
+        }
+
         /// <summary>
         /// Advances one asynchronous test without blocking the Unity synchronization context.
         /// </summary>

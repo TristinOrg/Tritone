@@ -32,6 +32,17 @@ namespace Tritone.Content
             }
         }
 
+        // Constructors must not block Unity's synchronization context behind an active update.
+        internal static ContentRootLock AcquireForStartup(string root)
+        {
+            var entry = Retain(root);
+            if (entry.mGate.Wait(0))
+                return entry;
+
+            entry.ReleaseReference();
+            throw new InvalidOperationException("Content cannot be opened during an active update.");
+        }
+
         internal static async Task<ContentRootLock> AcquireAsync(string root, CancellationToken cancellationToken)
         {
             var entry = Retain(root);

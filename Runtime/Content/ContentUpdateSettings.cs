@@ -48,6 +48,22 @@ namespace Tritone.Content
         }
 
         /// <summary>
+        /// Recovers any interrupted update before opening installed content at application startup.
+        /// </summary>
+        /// <param name="serializer">The serializer used by the content updater.</param>
+        /// <returns>The installed manifest, or null if no version is installed.</returns>
+        public ContentManifest LoadInstalledManifest(IContentManifestSerializer serializer)
+        {
+            if (serializer == null)
+                throw new ArgumentNullException(nameof(serializer));
+
+            using var lease = ContentRootLock.AcquireForStartup(RootPath);
+            var transaction = new ContentTransaction(this, serializer);
+            transaction.Recover();
+            return transaction.LoadLocalManifest();
+        }
+
+        /// <summary>
         /// Resolves and validates one bundle file beneath the configured content root.
         /// </summary>
         /// <param name="fileName">The manifest-provided relative bundle file name.</param>

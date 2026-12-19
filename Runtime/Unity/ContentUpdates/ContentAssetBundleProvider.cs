@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Text;
 using System.Threading.Tasks;
 using Tritone.Assets;
 using Tritone.Content;
@@ -14,15 +12,6 @@ namespace Tritone.Unity.ContentUpdates
     /// </summary>
     public sealed class ContentAssetBundleProvider : IAssetProvider
     {
-        // Stores UTF-8 encoding without a byte-order mark.
-        private static readonly UTF8Encoding sEncoding = new(false);
-
-        // Stores validated local content paths.
-        private readonly ContentUpdateSettings mSettings;
-
-        // Converts the installed manifest from durable local storage.
-        private readonly IContentManifestSerializer mSerializer;
-
         // Opens physical AssetBundle handles beneath the local content root.
         private readonly IAssetBundleSource mBundleSource;
 
@@ -52,16 +41,13 @@ namespace Tritone.Unity.ContentUpdates
                                           IContentManifestSerializer serializer,
                                           IAssetBundleSource bundleSource)
         {
-            mSettings     = settings ?? throw new ArgumentNullException(nameof(settings));
-            mSerializer   = serializer ?? throw new ArgumentNullException(nameof(serializer));
+            if (settings == null)
+                throw new ArgumentNullException(nameof(settings));
             mBundleSource = bundleSource ?? throw new ArgumentNullException(nameof(bundleSource));
 
-            if (File.Exists(mSettings.ManifestPath))
-            {
-                var content  = File.ReadAllText(mSettings.ManifestPath, sEncoding);
-                var manifest = mSerializer.Deserialize(content);
+            var manifest = settings.LoadInstalledManifest(serializer);
+            if (manifest != null)
                 Activate(manifest);
-            }
         }
 
         /// <inheritdoc />
