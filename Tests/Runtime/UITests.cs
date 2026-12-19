@@ -199,6 +199,7 @@ namespace Tritone.Tests
             var second = secondTask.GetAwaiter().GetResult();
 
             Assert.AreSame(first, second);
+            Assert.AreEqual(1, ((UITestWindow)first).OpenCount);
             scope.Dispose();
             Assert.AreEqual(1, environment.Provider.ReleaseCount);
         }
@@ -617,6 +618,14 @@ namespace Tritone.Tests
     /// </summary>
     public sealed class UITestWindow : UIWindow<UITestView>
     {
+        internal int OpenCount { get; private set; }
+
+        public override void Open()
+        {
+            OpenCount++;
+            base.Open();
+        }
+
         /// <inheritdoc />
         protected override void OnInitialize()
         {

@@ -80,35 +80,46 @@ namespace Tritone.Unity.UI
                 }
             }
 
-            record.InstanceObject.transform.SetAsLastSibling();
-            record.Instance.Open();
-            RefreshSortingOrders(record.Definition.Layer);
-            return record.Instance;
+            return ShowWindow(record);
         }
 
         /// <inheritdoc />
         public async Task<object> OpenWindowAsync(Type windowType)
         {
             var record = GetAvailableRecord(windowType);
-            if (record.InstanceObject == null)
+            if (record.OpenOperation != null)
+                return await record.OpenOperation.Task;
+            if (record.InstanceObject != null)
+                return ShowWindow(record);
+
+            // Publish the shared result before a provider or an open hook can reenter.
+            TaskCompletionSource<IUIWindow> operation = new();
+            record.OpenOperation = operation;
+            try
             {
-                var operation = record.OpenOperation;
-                if (operation == null)
-                {
-                    operation            = new(record.Version);
-                    record.OpenOperation = operation;
-                    operation.Task       = CreateWindowAsync(windowType, record, operation);
-                }
-
-                await operation.Task;
+                var window = await CreateWindowAsync(windowType, record, record.Version);
+                record.OpenOperation = null;
+                operation.SetResult(window);
             }
+            catch (OperationCanceledException error)
+            {
+                record.OpenOperation = null;
+                operation.TrySetCanceled(error.CancellationToken);
+            }
+            catch (Exception error)
+            {
+                record.OpenOperation = null;
+                operation.SetException(error);
+            }
+            return await operation.Task;
+        }
 
-            record = GetAvailableRecord(windowType);
-            if (record.InstanceObject == null)
-                throw new InvalidOperationException($"Window {windowType.Name} was released before it finished opening.");
-
+        private IUIWindow ShowWindow(WindowRecord record)
+        {
             record.InstanceObject.transform.SetAsLastSibling();
             record.Instance.Open();
+            if (record.InstanceObject == null)
+                throw new InvalidOperationException("The window was released before it finished opening.");
             RefreshSortingOrders(record.Definition.Layer);
             return record.Instance;
         }
@@ -292,7 +303,7 @@ namespace Tritone.Unity.UI
         /// </summary>
         private async Task<IUIWindow> CreateWindowAsync(Type windowType,
                                                         WindowRecord record,
-                                                        WindowOpenOperation operation)
+                                                        int version)
         {
             var ownsAsset = false;
             try
@@ -304,7 +315,7 @@ namespace Tritone.Unity.UI
                     ownsAsset = true;
                 }
 
-                if (record.Version != operation.Version)
+                if (record.Version != version)
                 {
                     if (ownsAsset)
                         ReleaseAsset(prefab);
@@ -314,18 +325,13 @@ namespace Tritone.Unity.UI
                 if (ownsAsset)
                     record.Prefab = prefab;
                 CreateWindow(windowType, record, prefab);
-                return record.Instance;
+                return ShowWindow(record);
             }
             catch
             {
-                if (record.Version == operation.Version && record.InstanceObject == null)
+                if (record.Version == version && record.InstanceObject == null)
                     ReleaseWindowPrefab(record);
                 throw;
-            }
-            finally
-            {
-                if (ReferenceEquals(record.OpenOperation, operation))
-                    record.OpenOperation = null;
             }
         }
 
@@ -529,7 +535,7 @@ namespace Tritone.Unity.UI
             internal UIView View;
 
             // Stores one shared asynchronous open operation.
-            internal WindowOpenOperation OpenOperation;
+            internal TaskCompletionSource<IUIWindow> OpenOperation;
 
             // Stores the number of active module owners.
             internal int OwnerCount;
@@ -544,26 +550,6 @@ namespace Tritone.Unity.UI
             {
                 Definition   = definition;
                 RefreshLayer = () => owner.RefreshSortingOrders(definition.Layer);
-            }
-        }
-
-        /// <summary>
-        /// Stores one shared asynchronous window creation operation.
-        /// </summary>
-        private sealed class WindowOpenOperation
-        {
-            // Stores the record version captured when this operation started.
-            internal readonly int Version;
-
-            // Stores the task shared by all concurrent open callers.
-            internal Task<IUIWindow> Task;
-
-            /// <summary>
-            /// Initializes one operation for a specific record version.
-            /// </summary>
-            internal WindowOpenOperation(int version)
-            {
-                Version = version;
             }
         }
     }
