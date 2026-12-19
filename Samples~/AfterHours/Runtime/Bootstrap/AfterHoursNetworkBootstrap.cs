@@ -16,6 +16,7 @@ namespace AfterHours.Bootstrap
         private INetworkScope mMessages;
         private int mGeneration;
         private bool mResetting;
+        private bool mObservingConnection;
 
         public bool ObservesProtocol => mObserveProtocol;
         protected override string LabId => mObserveProtocol ? "protocol-handshake-reconnect" : "NetworkDesk";
@@ -59,17 +60,14 @@ namespace AfterHours.Bootstrap
             {
                 if (mNetwork.State is ENetworkState.Handshaking or ENetworkState.Connecting or ENetworkState.Reconnecting)
                     return;
+                mObservingConnection = mObserveProtocol;
                 if (mNetwork.State != ENetworkState.Connected)
                     await mNetwork.ConnectAsync("127.0.0.1", 27831);
                 if (generation != mGeneration)
                     return;
                 if (mObserveProtocol)
-                {
-                    SetResult(Localize("Protocol accepted. Stop the relay to see reconnect attempts, then restart it.",
-                                       "握手成功。停止中继服务可观察重连，随后重启服务。",
-                                       "接続しました。中継サーバーを停止して再接続を確認し、再起動してください。"));
-                    return;
-                }
+                    return; // Only the Connected state confirms that the handshake succeeded.
+
                 SetResult(Localize("Sent a generated CaseStatus message. Waiting for the relay acknowledgement.",
                                    "已发送 CaseStatus 消息，正在等待中继回复。", "CaseStatus を送信しました。応答を待っています。"));
                 SetVisualStage(0);
@@ -90,6 +88,7 @@ namespace AfterHours.Bootstrap
         {
             if (mResetting)
                 return;
+            mObservingConnection = false;
             mResetting = true;
             mGeneration++;
             try
@@ -109,6 +108,9 @@ namespace AfterHours.Bootstrap
 
         private void ShowConnectionState(ENetworkState state)
         {
+            if (!mObservingConnection)
+                return;
+
             SetVisualStage(state switch
             {
                 ENetworkState.Connected => 2,
@@ -117,7 +119,9 @@ namespace AfterHours.Bootstrap
             });
             SetVisualValue(state.ToString());
             SetResult(state == ENetworkState.Connected
-                ? Localize("Connected. Generated protocol accepted.", "连接成功，协议握手完成。", "接続し、プロトコルを確認しました。")
+                ? Localize("Protocol accepted. Stop the relay to observe reconnection, then restart it.",
+                           "握手成功。停止中继服务可观察重连，随后重启服务。",
+                           "接続しました。中継サーバーを停止して再接続を確認し、再起動してください。")
                 : Localize("Connection state / ", "连接状态 / ", "接続状態 / ") + state);
         }
 
