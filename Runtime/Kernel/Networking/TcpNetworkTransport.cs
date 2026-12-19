@@ -11,17 +11,13 @@ namespace Tritone.Networking
     /// </summary>
     public sealed class TcpNetworkTransport : INetworkTransport
     {
-        // Prevents concurrent writes from interleaving.
-        private readonly SemaphoreSlim mSendLock = new(1, 1);
-
-        // Rejects unexpectedly large incoming frames.
+        private readonly object mLifecycleLock = new();
         private readonly int mMaximumFrameSize;
+        private Connection mConnection;
+        private volatile ENetworkState mState;
+        private bool mDisposed;
 
-        private TcpClient mClient;
-        private NetworkStream mStream;
-        private CancellationTokenSource mCancellation;
-
-        public ENetworkState State { get; private set; }
+        public ENetworkState State => mState;
         public event Action<byte[]> Received;
         public event Action<Exception> Faulted;
 
@@ -38,22 +34,33 @@ namespace Tritone.Networking
                 throw new ArgumentException("A network host is required.", nameof(host));
             if (port <= 0 || port > ushort.MaxValue)
                 throw new ArgumentOutOfRangeException(nameof(port));
-            if (State != ENetworkState.Disconnected)
-                throw new InvalidOperationException("The network transport is already active.");
+            Connection connection;
+            lock (mLifecycleLock)
+            {
+                if (mDisposed)
+                    throw new ObjectDisposedException(nameof(TcpNetworkTransport));
+                if (mConnection != null)
+                    throw new InvalidOperationException("The network transport is already active.");
 
-            State         = ENetworkState.Connecting;
-            mClient       = new TcpClient();
-            mCancellation = new CancellationTokenSource();
+                connection  = new Connection();
+                mConnection = connection;
+                mState      = ENetworkState.Connecting;
+            }
+
             try
             {
-                await mClient.ConnectAsync(host, port);
-                mStream = mClient.GetStream();
-                State   = ENetworkState.Connected;
-                _ = ReceiveLoopAsync(mCancellation.Token);
+                await connection.Client.ConnectAsync(host, port);
+                lock (mLifecycleLock)
+                {
+                    connection.Token.ThrowIfCancellationRequested();
+                    connection.Stream = connection.Client.GetStream();
+                    mState = ENetworkState.Connected;
+                }
+                _ = ReceiveLoopAsync(connection);
             }
             catch
             {
-                DisposeConnection();
+                Close(connection);
                 throw;
             }
         }
@@ -62,92 +69,127 @@ namespace Tritone.Networking
         {
             if (frame == null)
                 throw new ArgumentNullException(nameof(frame));
-            if (State != ENetworkState.Connected)
-                throw new InvalidOperationException("The network transport is not connected.");
-            if (frame.Length > mMaximumFrameSize)
-                throw new InvalidDataException("The outgoing network frame exceeds the configured limit.");
+            if (frame.Length == 0 || frame.Length > mMaximumFrameSize)
+                throw new InvalidDataException("The outgoing network frame has an invalid length.");
 
-            var header = new byte[4];
-            WriteLength(header, frame.Length);
-            await mSendLock.WaitAsync();
+            Connection connection;
+            lock (mLifecycleLock)
+            {
+                if (mState != ENetworkState.Connected)
+                    throw new InvalidOperationException("The network transport is not connected.");
+                connection = mConnection;
+                connection.Writers++;
+            }
+
             try
             {
-                await mStream.WriteAsync(header, 0, header.Length);
-                await mStream.WriteAsync(frame, 0, frame.Length);
+                await connection.SendLock.WaitAsync(connection.Token);
+                try
+                {
+                    var header = connection.SendHeader;
+                    WriteLength(header, frame.Length);
+                    await connection.Stream.WriteAsync(header, 0, header.Length, connection.Token);
+                    await connection.Stream.WriteAsync(frame, 0, frame.Length, connection.Token);
+                }
+                finally
+                {
+                    connection.SendLock.Release();
+                }
             }
             finally
             {
-                mSendLock.Release();
+                lock (mLifecycleLock)
+                {
+                    if (--connection.Writers == 0 && mConnection != connection)
+                        connection.SendLock.Dispose();
+                }
             }
         }
 
         public Task DisconnectAsync()
         {
-            if (State == ENetworkState.Disconnected)
-                return Task.CompletedTask;
-            State = ENetworkState.Disconnecting;
-            DisposeConnection();
+            Close(null);
             return Task.CompletedTask;
         }
 
         public void Dispose()
         {
-            DisposeConnection();
-            mSendLock.Dispose();
+            lock (mLifecycleLock)
+                mDisposed = true;
+            Close(null);
         }
 
-        private async Task ReceiveLoopAsync(CancellationToken cancellationToken)
+        private async Task ReceiveLoopAsync(Connection connection)
         {
             var header = new byte[4];
             try
             {
-                while (!cancellationToken.IsCancellationRequested)
+                while (!connection.Token.IsCancellationRequested)
                 {
-                    await ReadExactlyAsync(header, cancellationToken);
+                    await ReadExactlyAsync(connection, header);
                     var count = ReadLength(header);
                     if (count <= 0 || count > mMaximumFrameSize)
                         throw new InvalidDataException("The incoming network frame has an invalid length.");
                     var frame = new byte[count];
-                    await ReadExactlyAsync(frame, cancellationToken);
+                    await ReadExactlyAsync(connection, frame);
+                    connection.Token.ThrowIfCancellationRequested();
                     Received?.Invoke(frame);
                 }
             }
             catch (Exception exception)
             {
-                if (!cancellationToken.IsCancellationRequested)
+                if (!connection.Token.IsCancellationRequested)
                     Faulted?.Invoke(exception);
             }
             finally
             {
-                DisposeConnection();
+                Close(connection);
             }
         }
 
-        private async Task ReadExactlyAsync(byte[] buffer, CancellationToken cancellationToken)
+        private static async Task ReadExactlyAsync(Connection connection, byte[] buffer)
         {
             var offset = 0;
             while (offset < buffer.Length)
             {
-                var count = await mStream.ReadAsync(buffer,
-                                                    offset,
-                                                    buffer.Length - offset,
-                                                    cancellationToken);
+                var count = await connection.Stream.ReadAsync(buffer, offset, buffer.Length - offset, connection.Token);
                 if (count == 0)
                     throw new EndOfStreamException("The remote endpoint closed the connection.");
                 offset += count;
             }
         }
 
-        private void DisposeConnection()
+        private void Close(Connection expected)
         {
-            mCancellation?.Cancel();
-            mStream?.Dispose();
-            mClient?.Close();
-            mCancellation?.Dispose();
-            mCancellation = null;
-            mStream       = null;
-            mClient       = null;
-            State         = ENetworkState.Disconnected;
+            Connection connection;
+            lock (mLifecycleLock)
+            {
+                connection = mConnection;
+                // A late receive loop must never tear down a replacement connection.
+                if (connection == null || (expected != null && expected != connection))
+                    return;
+                mConnection = null;
+                mState = ENetworkState.Disconnected;
+                if (connection.Writers == 0)
+                    connection.SendLock.Dispose();
+            }
+
+            using (connection.Cancellation)
+            using (connection.Client)
+                connection.Cancellation.Cancel();
+        }
+
+        private sealed class Connection
+        {
+            internal readonly TcpClient Client = new();
+            internal readonly CancellationTokenSource Cancellation = new();
+            internal readonly CancellationToken Token;
+            internal readonly SemaphoreSlim SendLock = new(1, 1);
+            internal readonly byte[] SendHeader = new byte[4];
+            internal NetworkStream Stream;
+            internal int Writers;
+
+            internal Connection() => Token = Cancellation.Token;
         }
 
         private static int ReadLength(byte[] header)

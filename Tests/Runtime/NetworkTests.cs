@@ -15,6 +15,19 @@ namespace Tritone.Tests
     public sealed class NetworkTests
     {
         [Test]
+        public void TcpTransport_RejectsEmptyFramesAndCannotReopenAfterDisposal()
+        {
+            TcpNetworkTransport transport = new();
+            Assert.Throws<System.IO.InvalidDataException>(() =>
+                transport.SendAsync(Array.Empty<byte>()).GetAwaiter().GetResult());
+
+            transport.Dispose();
+            Assert.Throws<ObjectDisposedException>(() =>
+                transport.ConnectAsync("localhost", 9000).GetAwaiter().GetResult());
+            Assert.DoesNotThrow(transport.Dispose);
+        }
+
+        [Test]
         public void Handshake_GatesInboundMessagesAndHeartbeatsUntilReady()
         {
             MessageSerializer serializer = new();
