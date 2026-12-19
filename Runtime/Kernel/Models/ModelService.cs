@@ -23,6 +23,8 @@ namespace Tritone.Models
         // Stores scene models in successful creation order.
         private readonly List<IModel> mSceneOrder = new();
 
+        private HashSet<Type> mInitializing;
+
         // Indicates whether a scene model lifetime is currently active.
         private bool mSceneActive;
 
@@ -78,6 +80,26 @@ namespace Tritone.Models
             if (models.TryGetValue(modelType, out var existing))
                 return existing;
 
+            mInitializing ??= new HashSet<Type>();
+            if (!mInitializing.Add(modelType))
+                throw new InvalidOperationException($"Circular model initialization for '{modelType.FullName}'.");
+
+            try
+            {
+                var model = CreateModel(registration);
+                models.Add(modelType, model);
+                order.Add(model);
+                return model;
+            }
+            finally
+            {
+                mInitializing.Remove(modelType);
+            }
+        }
+
+        private static IModel CreateModel(ModelRegistration registration)
+        {
+            var modelType = registration.ModelType;
             var model = registration.Factory();
             if (model == null || model.GetType() != modelType)
                 throw new InvalidOperationException(
@@ -103,8 +125,6 @@ namespace Tritone.Models
                 throw;
             }
 
-            models.Add(modelType, model);
-            order.Add(model);
             return model;
         }
 

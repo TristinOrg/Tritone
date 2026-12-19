@@ -10,6 +10,22 @@ namespace Tritone.Kernel.Tests
     /// </summary>
     public sealed class ModelTests
     {
+        [Test]
+        public void Get_RejectsCircularFactoriesAndAllowsRetry()
+        {
+            IModelService models = null;
+            var cyclic = true;
+            using var application = new GameApplicationBuilder()
+                .AddApplicationModel(() => cyclic ? models.Get<EmptyModel>() : new EmptyModel())
+                .Build();
+            application.Start();
+            models = application.Services.GetRequired<IModelService>();
+
+            Assert.Throws<InvalidOperationException>(() => models.Get<EmptyModel>());
+            cyclic = false;
+            Assert.IsNotNull(models.Get<EmptyModel>());
+        }
+
         /// <summary>
         /// Verifies that application models are lazy, shared, resettable, and application-owned.
         /// </summary>
