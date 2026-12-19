@@ -5,6 +5,7 @@ using Tritone.Kernel;
 using Tritone.Timing;
 using Tritone.Unity;
 using UnityEngine;
+using static AfterHours.Models.AfterHoursFeatureCatalog;
 
 namespace AfterHours.Bootstrap
 {
@@ -32,7 +33,8 @@ namespace AfterHours.Bootstrap
 
         private void RunProbe()
         {
-            mController.SetResult("TIMER SCHEDULED / waiting 1 second…");
+            mController.SetResult(Localize("TIMER SCHEDULED / waiting 1 second…",
+                                           "计时器已启动，等待 1 秒…", "タイマーを開始しました。1 秒お待ちください…"));
             mStartedAt = Time.unscaledTime;
             mController.SetProgress(0f);
             mTimers.SetTimer(new TimerKey("sample-delay"), 1d,
@@ -40,7 +42,8 @@ namespace AfterHours.Bootstrap
                 {
                     mStartedAt = -1f;
                     mController?.SetProgress(1f);
-                    mController?.SetResult("TIMER FIRED / Tritone delivered the scheduled callback.");
+                    mController?.SetResult(Localize("TIMER FIRED / Tritone delivered the scheduled callback.",
+                                                    "计时结束，Tritone 已执行回调。", "時間になり、Tritone がコールバックを実行しました。"));
                 },
                 ETimerTimeMode.Unscaled);
         }
@@ -56,8 +59,7 @@ namespace AfterHours.Bootstrap
         {
             mTimers?.CancelAllTimers();
             mStartedAt = -1f;
-            mController?.SetProgress(0f);
-            mController?.SetResult("READY / click Run Timer to schedule a one-shot callback.");
+            mController?.ResetResult();
         }
 
         protected override void OnDestroy()

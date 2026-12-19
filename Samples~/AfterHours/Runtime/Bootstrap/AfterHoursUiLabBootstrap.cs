@@ -6,6 +6,7 @@ using Tritone.Unity.Assets;
 using Tritone.Unity.UI;
 using UnityEngine;
 using UnityEngine.UI;
+using static AfterHours.Models.AfterHoursFeatureCatalog;
 
 namespace AfterHours.Bootstrap
 {
@@ -38,7 +39,6 @@ namespace AfterHours.Bootstrap
             if (mUI.IsWindowOpen(typeof(AfterHoursSystemsPanelWindow)))
             {
                 mUI.CloseWindow(typeof(AfterHoursSystemsPanelWindow));
-                mController.SetResult("WINDOW CLOSED / Click Open Window to show it again.");
                 return;
             }
 
@@ -48,17 +48,19 @@ namespace AfterHours.Bootstrap
                 mPopup = popup;
                 mPopup.Closed += OnPopupClosed;
             }
-            mController.SetResult("The popup is on screen. Use its CLOSE button to dismiss it.");
+            mController.SetResult(Localize("The popup is on screen. Use its CLOSE button to dismiss it.",
+                                           "弹窗已打开，点击「关闭」即可关闭。", "ポップアップを表示しました。「閉じる」を押して閉じてください。"));
         }
 
         private void OnPopupClosed() =>
-            mController?.SetResult("WINDOW CLOSED / Click Open Window to show it again.");
+            mController?.SetResult(Localize("WINDOW CLOSED / Click Open Window to show it again.",
+                                            "弹窗已关闭，点击「打开窗口」可再次打开。", "閉じました。「ウィンドウを開く」で再表示できます。"));
 
         private void ResetWindow()
         {
             if (mUI != null && mUI.IsWindowOpen(typeof(AfterHoursSystemsPanelWindow)))
                 mUI.CloseWindow(typeof(AfterHoursSystemsPanelWindow));
-            mController?.SetResult("READY / Click Open Window to show the popup.");
+            mController?.ResetResult();
         }
 
         protected override void OnDestroy()

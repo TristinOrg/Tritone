@@ -3,6 +3,7 @@ using System.IO;
 using Tritone.Content;
 using Tritone.Kernel;
 using Tritone.Unity.ContentUpdates;
+using static AfterHours.Models.AfterHoursFeatureCatalog;
 
 namespace AfterHours.Bootstrap
 {
@@ -31,25 +32,29 @@ namespace AfterHours.Bootstrap
             try
             {
                 ResetVisual();
-                SetResult("CHECKING / contacting the optional local content host...");
+                SetResult(Localize("CHECKING / contacting the optional local content host...",
+                                   "正在连接本地内容服务…", "ローカルコンテンツサーバーに接続中…"));
                 var result = await scope.UpdateAsync(progress =>
                 {
                     if (scope != mUpdate)
                         return;
                     if (progress.TotalBytes > 0)
                         SetVisualProgress((float)((double)progress.CompletedBytes / progress.TotalBytes));
-                    SetResult($"CONTENT UPDATE / {progress.Stage} / {progress.CompletedBytes} / {progress.TotalBytes} bytes");
+                    SetResult($"{Localize("CONTENT UPDATE", "更新内容", "コンテンツ更新")} / {progress.Stage} / " +
+                              $"{progress.CompletedBytes} / {progress.TotalBytes}{Localize(" bytes", " 字节", " バイト")}");
                 });
                 if (scope != mUpdate)
                     return;
 
                 SetVisualProgress(1f);
-                SetResult($"UPDATE COMPLETE / {result.ActiveManifest?.Version ?? "active content"}");
+                SetResult(Localize("UPDATE COMPLETE / ", "更新完成，当前版本 / ", "更新完了、バージョン / ") + result.ActiveManifest?.Version);
             }
             catch (Exception exception)
             {
                 if (scope == mUpdate)
-                    SetResult("UPDATE UNAVAILABLE / Start the optional local content host.\n" + exception.Message);
+                    SetResult(Localize("UPDATE UNAVAILABLE / Start the optional local content host.",
+                                       "无法更新，请启动本地内容服务。", "更新できません。ローカルコンテンツサーバーを起動してください。")
+                              + "\n" + exception.Message);
             }
             finally
             {

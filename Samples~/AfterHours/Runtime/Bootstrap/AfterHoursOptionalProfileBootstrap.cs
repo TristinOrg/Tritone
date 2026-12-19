@@ -4,6 +4,7 @@ using Tritone.Assets;
 using Tritone.Kernel;
 using Tritone.Unity;
 using UnityEngine;
+using static AfterHours.Models.AfterHoursFeatureCatalog;
 
 namespace AfterHours.Bootstrap
 {
@@ -41,15 +42,18 @@ namespace AfterHours.Bootstrap
                     throw new InvalidOperationException("The sample clue asset could not be resolved.");
 
                 int length = asset.text.Length;
-                SetVisualValue($"{asset.name}\n{length} characters");
-                SetResult($"ASSET LOADED / {asset.name} / {length} characters through the active provider.");
+                string size = length + Localize(" characters", " 个字符", " 文字");
+                SetVisualValue($"{asset.name}\n{size}");
+                SetResult($"{Localize("ASSET LOADED", "资源已加载", "アセットを読み込みました")} / {asset.name} / {size}");
             }
             catch (Exception exception)
             {
                 if (mAssets != scope)
                     return;
                 ReleaseAssets();
-                SetResult("ASSET LOAD FAILED / Check the Unity Console for provider setup errors.\n" + exception.Message);
+                SetResult(Localize("ASSET LOAD FAILED / Check the Unity Console for provider setup errors.",
+                                   "资源加载失败，请在 Unity 控制台查看配置错误。", "読み込みに失敗しました。Unity コンソールで設定を確認してください。")
+                          + "\n" + exception.Message);
             }
         }
 

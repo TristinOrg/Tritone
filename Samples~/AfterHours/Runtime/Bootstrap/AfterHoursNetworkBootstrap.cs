@@ -3,6 +3,7 @@ using Tritone.Kernel;
 using Tritone.Messaging;
 using Tritone.Networking;
 using UnityEngine;
+using static AfterHours.Models.AfterHoursFeatureCatalog;
 
 namespace AfterHours.Bootstrap
 {
@@ -32,7 +33,8 @@ namespace AfterHours.Bootstrap
                 {
                     SetVisualStage(1);
                     SetVisualValue(message.State);
-                    SetResult($"Received {message.State} for case {message.CaseId}.");
+                    SetResult(string.Format(Localize("Received {0} for case {1}.", "已收到案件 {1} 的回复 {0}。",
+                                                     "ケース {1} の応答 {0} を受信しました。"), message.State, message.CaseId));
                 });
             }
         }
@@ -63,10 +65,13 @@ namespace AfterHours.Bootstrap
                     return;
                 if (mObserveProtocol)
                 {
-                    SetResult("Protocol accepted. Stop the relay to see reconnect attempts, then restart it.");
+                    SetResult(Localize("Protocol accepted. Stop the relay to see reconnect attempts, then restart it.",
+                                       "握手成功。停止中继服务可观察重连，随后重启服务。",
+                                       "接続しました。中継サーバーを停止して再接続を確認し、再起動してください。"));
                     return;
                 }
-                SetResult("Sent a generated CaseStatus message. Waiting for the relay acknowledgement.");
+                SetResult(Localize("Sent a generated CaseStatus message. Waiting for the relay acknowledgement.",
+                                   "已发送 CaseStatus 消息，正在等待中继回复。", "CaseStatus を送信しました。応答を待っています。"));
                 SetVisualStage(0);
                 SetVisualValue("CaseStatus");
                 await mNetwork.SendAsync(new CaseStatus { CaseId = "last-stop", State = "SAMPLE_REQUEST" });
@@ -75,7 +80,9 @@ namespace AfterHours.Bootstrap
             {
                 if (generation != mGeneration)
                     return;
-                SetResult("OFFLINE / Start the optional local relay, then retry.\n" + exception.Message);
+                SetResult(Localize("OFFLINE / Start the optional local relay, then retry.",
+                                   "连接失败，请启动本地中继后重试。", "接続できません。中継サーバーを起動して再試行してください。")
+                          + "\n" + exception.Message);
             }
         }
 
@@ -109,7 +116,9 @@ namespace AfterHours.Bootstrap
                 _ => 0
             });
             SetVisualValue(state.ToString());
-            SetResult(state == ENetworkState.Connected ? "Connected. Generated protocol accepted." : $"Connection state: {state}");
+            SetResult(state == ENetworkState.Connected
+                ? Localize("Connected. Generated protocol accepted.", "连接成功，协议握手完成。", "接続し、プロトコルを確認しました。")
+                : Localize("Connection state / ", "连接状态 / ", "接続状態 / ") + state);
         }
 
         protected override void OnDestroy()
