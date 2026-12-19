@@ -30,10 +30,7 @@ namespace Tritone.Messaging
 
         public float ReadSingle()
         {
-            Require(4);
-            var value = BitConverter.ToSingle(mBuffer, mPosition);
-            mPosition += 4;
-            return value;
+            return BitConverter.Int32BitsToSingle(ReadInt32());
         }
 
         public bool ReadBoolean()

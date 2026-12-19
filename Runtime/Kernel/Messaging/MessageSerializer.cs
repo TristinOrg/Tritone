@@ -28,6 +28,8 @@ namespace Tritone.Messaging
 
         public byte[] Serialize<T>(T message) where T : class
         {
+            if (message == null)
+                throw new ArgumentNullException(nameof(message));
             return Serialize(message, typeof(T));
         }
 
@@ -56,7 +58,8 @@ namespace Tritone.Messaging
             var typeId = reader.ReadInt32();
             if (!mById.TryGetValue(typeId, out var adapter))
                 throw new InvalidDataException($"Message type ID '{typeId}' is not registered.");
-            var message = adapter.Read(reader);
+            var message = adapter.Read(reader) ??
+                          throw new InvalidDataException($"Message codec for type ID '{typeId}' returned null.");
             if (reader.Remaining != 0)
                 throw new InvalidDataException("The message frame contains unread trailing bytes.");
             return message;

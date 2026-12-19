@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Tritone.Messaging
@@ -9,16 +8,6 @@ namespace Tritone.Messaging
     /// </summary>
     public sealed class MessageWriter
     {
-        [StructLayout(LayoutKind.Explicit)]
-        private struct SingleUnion
-        {
-            [FieldOffset(0)]
-            internal float Single;
-
-            [FieldOffset(0)]
-            internal int Int32;
-        }
-
         // Stores the reusable output buffer.
         private byte[] mBuffer;
 
@@ -50,11 +39,7 @@ namespace Tritone.Messaging
 
         public void WriteSingle(float value)
         {
-            SingleUnion union = new()
-            {
-                Single = value
-            };
-            WriteInt32(union.Int32);
+            WriteInt32(BitConverter.SingleToInt32Bits(value));
         }
 
         public void WriteBoolean(bool value)

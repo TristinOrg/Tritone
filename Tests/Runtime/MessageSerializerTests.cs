@@ -10,6 +10,25 @@ namespace Tritone.Tests
     public sealed class MessageSerializerTests
     {
         [Test]
+        public void Single_UsesTheLittleEndianWireRepresentation()
+        {
+            MessageWriter writer = new();
+            writer.WriteSingle(-1.5f);
+            byte[] expected = { 0, 0, 192, 191 };
+
+            CollectionAssert.AreEqual(expected, writer.ToArray());
+            Assert.AreEqual(-1.5f, new MessageReader(expected).ReadSingle());
+        }
+
+        [Test]
+        public void Serialize_RejectsNullMessagesBeforeInvokingCodecs()
+        {
+            var serializer = CreateSerializer();
+            Assert.Throws<System.ArgumentNullException>(() => serializer.Serialize<TestMessage>(null));
+            Assert.Throws<System.ArgumentNullException>(() => serializer.SerializeObject(null));
+        }
+
+        [Test]
         public void Serialize_RoundTripsRegisteredMessage()
         {
             MessageSerializer serializer = CreateSerializer();
