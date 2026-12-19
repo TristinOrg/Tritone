@@ -402,7 +402,7 @@
       "TitleJa": "オブジェクトプール",
       "SummaryEn": "Click three times to rent, return, and rent again. Watch the active stage and check whether Tritone reused the same instance.",
       "SummaryZh": "点击三次，依次租用、归还、再次租用。观察高亮阶段，并检查 Tritone 是否复用了同一个实例。",
-      "SummaryJa": "3 回クリックして貸出、返却、再貸出を順に試します。ハイライトと、同じインスタンスが再利用されたかを確認します。",
+      "SummaryJa": "ボタンを3回押します。借りる、返却、再利用の順に表示が変わります。",
       "PrerequisiteEn": "No setup required.",
       "PrerequisiteZh": "无需额外配置。",
       "PrerequisiteJa": "追加設定は不要です。",
@@ -410,9 +410,9 @@
       "ExpectedZh": "第三次点击后“复用”高亮，实例比较结果应为 True。",
       "ExpectedJa": "3 回目に「再利用」が点灯し、同じインスタンスなら True と表示されます。",
       "ScenePath": "Assets/AfterHours/Scenes/PoolLab.unity",
-      "ActionEn": "Advance pool demo",
-      "ActionZh": "推进对象池演示",
-      "ActionJa": "プールの操作を進める"
+      "ActionEn": "Rent or return",
+      "ActionZh": "租用或归还",
+      "ActionJa": "借りる・返却する"
     },
     {
       "Id": "tables-generation-compilation",

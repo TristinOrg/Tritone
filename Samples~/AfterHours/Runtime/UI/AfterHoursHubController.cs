@@ -52,9 +52,9 @@ namespace AfterHours.UI
             AddLanguageOption(header, "English", "en-US", 0.69f);
             AddLanguageOption(header, "简体中文", "zh-CN", 0.79f);
             AddLanguageOption(header, "日本語", "ja-JP", 0.89f);
-            var title = Rect("Title", header, new Vector2(0.025f, 0.42f), new Vector2(0.7f, 0.92f), Vector2.zero, Vector2.zero);
+            var title = Rect("Title", header, new Vector2(0.025f, 0.31f), new Vector2(0.7f, 0.78f), Vector2.zero, Vector2.zero);
             var titleLabel = Text(title, string.Empty, 34, Paper, TextAnchor.MiddleLeft, true);
-            var subtitle = Rect("Subtitle", header, new Vector2(0.027f, 0.08f), new Vector2(0.87f, 0.4f), Vector2.zero, Vector2.zero);
+            var subtitle = Rect("Subtitle", header, new Vector2(0.025f, 0.045f), new Vector2(0.94f, 0.32f), Vector2.zero, Vector2.zero);
             var subtitleLabel = Text(subtitle, string.Empty, 16, Muted, TextAnchor.MiddleLeft);
 
             var footer = Rect("Footer", background, new Vector2(0.055f, 0.035f), new Vector2(0.945f, 0.09f), Vector2.zero, Vector2.zero);
@@ -62,11 +62,11 @@ namespace AfterHours.UI
             mStatus = Text(footer, string.Empty, 14, Muted, TextAnchor.MiddleLeft);
             mLanguageBindings.Add(_ =>
             {
-                titleLabel.text = Localize("Explore the whole toolkit", "完整探索 Tritone", "Tritone の機能を体験");
-                subtitleLabel.text = Localize("Choose a feature, try one action and see the result.",
-                                              "选择一个功能，点一次操作，直接看结果。",
-                                              "機能を選び、操作を 1 回試して結果を確認します。");
-                mStatus.text = Localize("Choose a card to launch its scene.", "选择卡片进入对应场景。", "カードを選んでシーンを開きます。");
+                titleLabel.text = Localize("Feature scenes", "独立功能场景", "機能別のシーン");
+                subtitleLabel.text = Localize("Open a scene, try its controls and compare the result with the expected behavior.",
+                                              "选择场景，按提示操作，对照预期结果。",
+                                              "シーンを開き、操作して期待どおりに動くかを確認します。");
+                mStatus.text = Localize("Scroll to browse. Returning here keeps your place.", "上下滚动浏览场景。返回目录时会保留当前位置。", "スクロールして選択できます。一覧に戻っても位置は変わりません。");
             });
 
             var scrollRect = new GameObject("Feature Index", typeof(RectTransform), typeof(Image), typeof(ScrollRect)).GetComponent<ScrollRect>();
@@ -182,13 +182,14 @@ namespace AfterHours.UI
             var prerequisiteRect = Rect("Prerequisite", card, new Vector2(0.027f, 0.04f), new Vector2(0.78f, 0.26f), Vector2.zero, Vector2.zero);
             var prerequisite = Text(prerequisiteRect, string.Empty, 11, Signal, TextAnchor.MiddleLeft);
             var routeRect = Rect("Route", card, new Vector2(0.80f, 0.1f), new Vector2(0.97f, 0.9f), Vector2.zero, Vector2.zero);
-            var route = Text(routeRect, string.Empty, 12, Signal, TextAnchor.MiddleCenter, true);
+            var route = Text(routeRect, string.Empty, 13, Signal, TextAnchor.MiddleCenter, true);
+            var fileName = System.IO.Path.GetFileName(feature.ScenePath);
             mLanguageBindings.Add(locale =>
             {
                 title.text = feature.Title(locale);
                 summary.text = feature.Summary(locale);
                 prerequisite.text = feature.Prerequisite(locale);
-                route.text = Localize("OPEN ↗", "打开 ↗", "開く ↗");
+                route.text = fileName + "\n" + Localize("OPEN ↗", "打开 ↗", "開く ↗");
             });
         }
 
@@ -237,6 +238,12 @@ namespace AfterHours.UI
             text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.text = value;
             text.fontSize = size;
+            if (size >= 13)
+            {
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = 11;
+                text.resizeTextMaxSize = size;
+            }
             text.color = color;
             text.alignment = anchor;
             text.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
