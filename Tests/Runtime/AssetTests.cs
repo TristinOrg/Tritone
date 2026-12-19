@@ -159,6 +159,26 @@ namespace Tritone.Tests
             application.Stop();
         }
 
+        [Test]
+        public void InvalidProviderResult_ReleasesOncePerLoadAndAllowsRetry()
+        {
+            TestAssetProvider provider = new(true);
+            using var app = CreateApplication(provider, out _);
+            using var scope = app.Services.GetRequired<IAssetService>().CreateScope();
+            const string path = "Data/Invalid";
+
+            Assert.Throws<InvalidOperationException>(() => scope.Load<string>(path));
+            Assert.AreEqual(1, provider.ReleaseCount);
+            var first = scope.LoadAsync<string>(path);
+            var second = scope.LoadAsync<string>(path);
+            provider.CompleteAsync(path);
+            Assert.Throws<InvalidOperationException>(() => first.GetAwaiter().GetResult());
+            Assert.Throws<InvalidOperationException>(() => second.GetAwaiter().GetResult());
+            Assert.AreEqual(2, provider.ReleaseCount);
+            Assert.Throws<InvalidOperationException>(() => scope.Load<string>(path));
+            Assert.AreEqual(3, provider.ReleaseCount);
+        }
+
         /// <summary>
         /// Creates one application containing asset infrastructure and a consumer module.
         /// </summary>

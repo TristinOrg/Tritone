@@ -69,7 +69,7 @@ namespace Tritone.Unity.Assets
             try
             {
                 asset = mProvider.Load(path, typeof(T));
-                ValidateAsset<T>(path, asset);
+                ValidateAsset<T>(key, entry, asset);
                 entry.Asset = asset;
             }
             catch
@@ -106,7 +106,7 @@ namespace Tritone.Unity.Assets
                                    throw new InvalidOperationException("The asset provider returned a null loading task.");
                 loadTask = entry.LoadTask;
                 var asset = await loadTask;
-                ValidateAsset<T>(path, asset);
+                ValidateAsset<T>(key, entry, asset);
 
                 if (mStopped)
                 {
@@ -200,12 +200,16 @@ namespace Tritone.Unity.Assets
         /// <summary>
         /// Validates that a provider result exists and matches the requested type.
         /// </summary>
-        private static void ValidateAsset<T>(string path, object asset) where T : class
+        private void ValidateAsset<T>(AssetKey key, AssetEntry entry, object asset) where T : class
         {
-            if (asset == null || asset is Object unityAsset && unityAsset == null)
-                throw new InvalidOperationException($"Asset '{path}' of type '{typeof(T).Name}' was not found.");
-            if (asset is not T)
-                throw new InvalidOperationException($"Asset provider returned '{asset.GetType().Name}' for requested type '{typeof(T).Name}'.");
+            if (asset is T && !(asset is Object unityAsset && unityAsset == null))
+                return;
+
+            if (asset != null)
+                ReleaseProviderAsset(entry, asset);
+            if (asset == null || asset is T)
+                throw new InvalidOperationException($"Asset '{key.Path}' of type '{typeof(T).Name}' was not found.");
+            throw new InvalidOperationException($"Asset provider returned '{asset.GetType().Name}' for requested type '{typeof(T).Name}'.");
         }
 
         /// <summary>
