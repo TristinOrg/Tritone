@@ -17,12 +17,6 @@ namespace Tritone.Unity.Pooling
         // Stores the prefab used to create new instances.
         private readonly Object mPrefab;
 
-        // Stores the prefab GameObject used by Unity Instantiate.
-        private readonly GameObject mPrefabObject;
-
-        // Stores the returned component type, or GameObject for GameObject prefabs.
-        private readonly Type mValueType;
-
         // Stores the hidden parent used by inactive instances.
         private readonly Transform mStorageRoot;
 
@@ -43,17 +37,16 @@ namespace Tritone.Unity.Pooling
         /// </summary>
         internal PrefabPool(Object prefab, Transform storageRoot, int capacity, int maxCapacity)
         {
-            mPrefab       = prefab;
-            mStorageRoot  = storageRoot;
-            mAvailable    = new(capacity);
-            mMaxCapacity  = maxCapacity;
-            mPrefabObject = prefab is GameObject gameObject
-                ? gameObject
-                : ((Component)prefab).gameObject;
-            mValueType     = prefab.GetType();
-            mLocalPosition = mPrefabObject.transform.localPosition;
-            mLocalRotation = mPrefabObject.transform.localRotation;
-            mLocalScale    = mPrefabObject.transform.localScale;
+            mPrefab      = prefab;
+            mStorageRoot = storageRoot;
+            mAvailable   = new(capacity);
+            mMaxCapacity = maxCapacity;
+            var transform = prefab is GameObject gameObject
+                ? gameObject.transform
+                : ((Component)prefab).transform;
+            mLocalPosition = transform.localPosition;
+            mLocalRotation = transform.localRotation;
+            mLocalScale    = transform.localScale;
         }
 
         // Gets the source prefab used as this pool identity.
@@ -121,16 +114,9 @@ namespace Tritone.Unity.Pooling
         /// </summary>
         private PooledPrefabInstance CreateInstance()
         {
-            var gameObject = Object.Instantiate(mPrefabObject, mStorageRoot, false);
-            Object value = mValueType == typeof(GameObject)
-                ? gameObject
-                : gameObject.GetComponent(mValueType);
-            if (value == null)
-            {
-                UnityObjectUtility.Destroy(gameObject);
-                throw new InvalidOperationException($"Prefab {mPrefabObject.name} does not contain {mValueType.Name}.");
-            }
-
+            // Cloning the component itself preserves its identity among siblings of the same type.
+            var value      = Object.Instantiate(mPrefab, mStorageRoot, false);
+            var gameObject = value is GameObject root ? root : ((Component)value).gameObject;
             var behaviours = gameObject.GetComponents<MonoBehaviour>();
             List<IPoolable> callbacks = null;
             for (int i = 0, cnt = behaviours.Length; i < cnt; i++)

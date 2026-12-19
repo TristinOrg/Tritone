@@ -117,6 +117,25 @@ namespace Tritone.Tests
             Object.DestroyImmediate(bootstrapObject);
         }
 
+        [Test]
+        public void Spawn_ClonesTheSpecifiedComponentWhenMultipleComponentsShareAType()
+        {
+            GameObject root = new("PoolTestPrefab");
+            try
+            {
+                root.SetActive(false);
+                root.AddComponent<PoolTestComponent>();
+                var target = root.AddComponent<PoolTestComponent>();
+                using var app = CreateApplication(out var consumer);
+                var clone = consumer.SpawnComponent(target);
+                Assert.AreSame(clone.GetComponents<PoolTestComponent>()[1], clone);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
         /// <summary>
         /// Creates one application containing pool infrastructure and a pool consumer.
         /// </summary>
