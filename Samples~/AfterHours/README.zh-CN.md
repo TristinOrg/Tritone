@@ -42,7 +42,7 @@
 | `SaveLab` | 存档读写 | 存档并读回计数。离开再进入可以续计，重置会清除示例槽。 |
 | `SettingsLab` | 类型化设置 | 让示例设置在 0 到 3 循环，每次修改后读回当前值。 |
 | `LocalizationLab` | 本地化 | 切换语言，观察相同的 office.open 键返回不同文本。 |
-| `EcsLab` | ECS — 生成并查询实体 | 点击 Spawn Marker 添加实体，观察查询数量并重置 World。 |
+| `EcsLab` | ECS — 生成并查询实体 | 生成一个信号实体，观察查询数量和系统脉冲，再清空场景中的实体。 |
 | `UiLab` | UI — 打开和关闭 Tritone 窗口 | 在 Popup 层打开一个生成窗口，关闭后再重新打开。 |
 | `PoolLab` | 对象池 | 点击三次，依次租用、归还、再次租用。观察高亮阶段，并检查 Tritone 是否复用了同一个实例。 |
 | `DataWorkshop` | Tables — 加载一张类型化数据表 | 加载生成的 ClueRow 数据表，查看行数和首条记录。 |

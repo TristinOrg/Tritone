@@ -53,8 +53,8 @@ namespace AfterHours.Bootstrap
         }
 
         private void OnPopupClosed() =>
-            mController?.SetResult(Localize("WINDOW CLOSED / Click Open Window to show it again.",
-                                            "弹窗已关闭，点击「打开窗口」可再次打开。", "閉じました。「ウィンドウを開く」で再表示できます。"));
+            mController?.SetResult(Localize("WINDOW CLOSED / Use the same button to reopen it.",
+                                            "弹窗已关闭。再次点击同一按钮可重新打开。", "閉じました。同じボタンで開き直せます。"));
 
         private void ResetWindow()
         {

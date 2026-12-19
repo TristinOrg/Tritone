@@ -42,7 +42,7 @@ Open any scene under `Assets/AfterHours/Scenes` to try it directly. Existing Bui
 | `SaveLab` | Save and load | Save and reload the counter. Leave and re-enter to continue, or Reset to clear this sample slot. |
 | `SettingsLab` | Typed settings | Cycle the stored sample level from 0 to 3. The result reads back the value after each change. |
 | `LocalizationLab` | Localization | Switch language and watch the same office.open key resolve to different text. |
-| `EcsLab` | ECS — spawn and query entities | Click Spawn Marker to add an entity. Watch the live query count and reset the World. |
+| `EcsLab` | ECS — spawn and query entities | Spawn an entity, watch the query count and system pulse, then reset the world. |
 | `UiLab` | UI — open and close a Tritone window | Open one generated window on the Popup layer, close it, and reopen it. |
 | `PoolLab` | Object pooling | Click three times to rent, return, and rent again. Watch the active stage and check whether Tritone reused the same instance. |
 | `DataWorkshop` | Tables — load one typed data table | Load the generated ClueRow table and inspect its row count and first entry. |

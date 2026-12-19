@@ -42,7 +42,7 @@
 | `SaveLab` | セーブとロード | 保存して読み戻します。再入場で続きから再開し、リセットで消去します。 |
 | `SettingsLab` | 型付き設定 | 0〜3 の値を順に選び、変更した設定を読み戻します。 |
 | `LocalizationLab` | ローカライズ | 言語を切り替え、同じ office.open キーから別の文字列を取得します。 |
-| `EcsLab` | ECS — Entity の生成と Query | Spawn Marker で Entity を追加し、Query 数を確認して World をリセットします。 |
+| `EcsLab` | ECS — Entity の生成と Query | エンティティを追加し、件数とシステムの動作を確認してからリセットします。 |
 | `UiLab` | UI — Tritone Window の開閉 | Popup Layer に生成 Window を開き、閉じて再び開きます。 |
 | `PoolLab` | オブジェクトプール | 3 回クリックして貸出、返却、再貸出を順に試します。ハイライトと、同じインスタンスが再利用されたかを確認します。 |
 | `DataWorkshop` | Tables — 型付きデータの読込 | 生成済み ClueRow Table を読み込み、行数と最初のデータを確認します。 |
