@@ -64,7 +64,7 @@ namespace Tritone.Editor.UI
             var candidates = new List<SortingCandidate>();
             var traversal  = 0;
             var valid      = true;
-            Collect(prefabRef.transform, 0, ref traversal, candidates, ref valid);
+            Collect(prefabRef.transform, 0, ref traversal, candidates, new List<Renderer>(), ref valid);
             if (!valid)
                 return false;
             candidates.Sort(CompareCandidates);
@@ -105,8 +105,9 @@ namespace Tritone.Editor.UI
         /// <param name="depth">The current hierarchy depth.</param>
         /// <param name="traversal">The next traversal index.</param>
         /// <param name="candidates">The destination candidate list.</param>
+        /// <param name="renderers">Reusable renderer scratch space, consumed before child traversal.</param>
         /// <param name="valid">Indicates whether every render node uses the default sorting layer.</param>
-        private static void Collect(Transform transform, int depth, ref int traversal, List<SortingCandidate> candidates, ref bool valid)
+        private static void Collect(Transform transform, int depth, ref int traversal, List<SortingCandidate> candidates, List<Renderer> renderers, ref bool valid)
         {
             var canvas = transform.GetComponent<Canvas>();
             if (canvas)
@@ -114,14 +115,14 @@ namespace Tritone.Editor.UI
                 valid &= ValidateSortingLayer(canvas, canvas.sortingLayerID);
                 candidates.Add(new SortingCandidate(canvas, canvas.sortingOrder, traversal++, depth));
             }
-            var renderers = transform.GetComponents<Renderer>();
+            transform.GetComponents(renderers);
             foreach (var renderer in renderers)
             {
                 valid &= ValidateSortingLayer(renderer, renderer.sortingLayerID);
                 candidates.Add(new SortingCandidate(renderer, renderer.sortingOrder, traversal++, depth));
             }
             for (var i = 0; i < transform.childCount; i++)
-                Collect(transform.GetChild(i), depth + 1, ref traversal, candidates, ref valid);
+                Collect(transform.GetChild(i), depth + 1, ref traversal, candidates, renderers, ref valid);
         }
 
         /// <summary>

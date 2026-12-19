@@ -80,6 +80,10 @@ namespace Tritone.Tests
             Assert.AreSame(frontObject.GetComponent<Canvas>(), prefabRef.SortingNodes[1].Target);
             Assert.AreSame(nestedObject.GetComponent<Canvas>(), prefabRef.SortingNodes[2].Target);
             Assert.AreEqual(2, prefabRef.SortingNodes[2].HierarchyDepth);
+            rootObject.AddComponent<SpriteRenderer>().sortingOrder = 5;
+            Assert.IsTrue(UIViewPreprocessor.Process(prefabRef));
+            Assert.AreEqual(4, prefabRef.SortingNodes.Length);
+            Assert.AreSame(rootObject.GetComponent<SpriteRenderer>(), prefabRef.SortingNodes[1].Target);
             UnityEngine.Object.DestroyImmediate(rootObject);
         }
 
