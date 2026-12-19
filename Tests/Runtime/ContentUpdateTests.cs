@@ -179,6 +179,21 @@ namespace Tritone.Tests
             Assert.Throws<ArgumentException>(() => settings.ResolveBundlePath(fileName));
         }
 
+        [Test]
+        public void CreatePlan_UnchangedContentStillChecksPhysicalReuse()
+        {
+            var manifest = CreateLocalManifest();
+            var unchanged = ContentUpdatePlanner.CreatePlan(manifest, manifest);
+            Assert.IsFalse(unchanged.HasChanges);
+            Assert.IsEmpty(unchanged.Downloads);
+            Assert.IsEmpty(unchanged.ObsoleteFiles);
+
+            var repair = ContentUpdatePlanner.CreatePlan(manifest, manifest, bundle => bundle.Name != "core");
+            Assert.IsFalse(repair.ManifestChanged);
+            Assert.AreEqual(1, repair.Downloads.Count);
+            Assert.AreSame(manifest.Bundles[0], repair.Downloads[0]);
+        }
+
         private static ContentManifest CreateLocalManifest()
         {
             return new ContentManifest(

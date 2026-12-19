@@ -22,8 +22,8 @@ namespace Tritone.Content
             if (remoteManifest == null)
                 throw new ArgumentNullException(nameof(remoteManifest));
 
-            List<ContentBundle> downloads = new(remoteManifest.Bundles.Count);
-            List<string> obsoleteFiles    = localManifest == null ? new() : new(localManifest.Bundles.Count);
+            List<ContentBundle> downloads = null;
+            List<string> obsoleteFiles = null;
             long downloadBytes            = 0;
 
             var remoteBundles = remoteManifest.Bundles;
@@ -34,6 +34,7 @@ namespace Tritone.Content
                     (canReuseLocalFile == null || canReuseLocalFile.Invoke(remoteBundle)))
                     continue;
 
+                downloads ??= localManifest == null ? new List<ContentBundle>(remoteBundles.Count) : new List<ContentBundle>();
                 downloads.Add(remoteBundle);
                 downloadBytes = checked(downloadBytes + remoteBundle.Size);
             }
@@ -45,13 +46,13 @@ namespace Tritone.Content
                 {
                     var localBundle = localBundles[i];
                     if (!remoteManifest.TryGetBundleByFileName(localBundle.FileName, out _))
-                        obsoleteFiles.Add(localBundle.FileName);
+                        (obsoleteFiles ??= new List<string>()).Add(localBundle.FileName);
                 }
             }
 
             return new ContentUpdatePlan(remoteManifest,
-                                         downloads.ToArray(),
-                                         obsoleteFiles.ToArray(),
+                                         downloads,
+                                         obsoleteFiles,
                                          downloadBytes,
                                          !AreEquivalent(localManifest, remoteManifest));
         }

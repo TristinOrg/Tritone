@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 
 namespace Tritone.Content
 {
@@ -9,26 +8,14 @@ namespace Tritone.Content
     /// </summary>
     public sealed class ContentUpdatePlan
     {
-        // Stores bundles that must be downloaded in remote manifest order.
-        private readonly ContentBundle[] mDownloads;
-
-        // Stores local files that are no longer referenced by the remote manifest.
-        private readonly string[] mObsoleteFiles;
-
-        // Exposes downloads without allowing the private array to be cast and modified.
-        private readonly ReadOnlyCollection<ContentBundle> mReadOnlyDownloads;
-
-        // Exposes obsolete files without allowing the private array to be cast and modified.
-        private readonly ReadOnlyCollection<string> mReadOnlyObsoleteFiles;
-
         // Gets the remote manifest that becomes active after a successful update.
         public ContentManifest TargetManifest { get; }
 
         // Gets bundles that must be downloaded in deterministic order.
-        public IReadOnlyList<ContentBundle> Downloads => mReadOnlyDownloads;
+        public IReadOnlyList<ContentBundle> Downloads { get; }
 
         // Gets local bundle files that may be removed after all downloads succeed.
-        public IReadOnlyList<string> ObsoleteFiles => mReadOnlyObsoleteFiles;
+        public IReadOnlyList<string> ObsoleteFiles { get; }
 
         // Gets the total number of bytes expected across required downloads.
         public long DownloadBytes { get; }
@@ -37,7 +24,7 @@ namespace Tritone.Content
         public bool ManifestChanged { get; }
 
         // Gets whether files or active manifest metadata must change.
-        public bool HasChanges => ManifestChanged || mDownloads.Length > 0 || mObsoleteFiles.Length > 0;
+        public bool HasChanges => ManifestChanged || Downloads.Count > 0 || ObsoleteFiles.Count > 0;
 
         /// <summary>
         /// Initializes one immutable content update plan.
@@ -48,18 +35,17 @@ namespace Tritone.Content
         /// <param name="downloadBytes">The total expected download size in bytes.</param>
         /// <param name="manifestChanged">Whether the remote manifest differs from the installed manifest.</param>
         internal ContentUpdatePlan(ContentManifest targetManifest,
-                                   ContentBundle[] downloads,
-                                   string[] obsoleteFiles,
+                                   List<ContentBundle> downloads,
+                                   List<string> obsoleteFiles,
                                    long downloadBytes,
                                    bool manifestChanged)
         {
-            TargetManifest         = targetManifest;
-            mDownloads             = downloads;
-            mObsoleteFiles         = obsoleteFiles;
-            mReadOnlyDownloads     = Array.AsReadOnly(mDownloads);
-            mReadOnlyObsoleteFiles = Array.AsReadOnly(mObsoleteFiles);
-            DownloadBytes          = downloadBytes;
-            ManifestChanged        = manifestChanged;
+            // The planner relinquishes the lists here. Wrap them without copying their storage.
+            TargetManifest  = targetManifest;
+            Downloads       = downloads == null ? Array.Empty<ContentBundle>() : downloads.AsReadOnly();
+            ObsoleteFiles   = obsoleteFiles == null ? Array.Empty<string>() : obsoleteFiles.AsReadOnly();
+            DownloadBytes   = downloadBytes;
+            ManifestChanged = manifestChanged;
         }
     }
 }
