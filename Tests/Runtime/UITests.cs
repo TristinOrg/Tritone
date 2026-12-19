@@ -105,6 +105,19 @@ namespace Tritone.Tests
             firstScope.Dispose();
         }
 
+        [Test]
+        public void Stop_BlocksRegistrationAndAllowsLateScopeDisposal()
+        {
+            using UITestEnvironment environment = new();
+            using var scope = environment.UIService.CreateScope();
+            scope.AddWindow(typeof(UITestWindow), "UI/TestWindow", EUILayer.Normal, EUIWindowLifetime.Module);
+            environment.Application.Stop();
+            Assert.Throws<ObjectDisposedException>(() => environment.UIService.CreateScope());
+            Assert.Throws<ObjectDisposedException>(() =>
+                scope.AddWindow(typeof(UITestWindow), "UI/TestWindow", EUILayer.Normal, EUIWindowLifetime.Module));
+            Assert.DoesNotThrow(scope.Dispose);
+        }
+
         /// <summary>
         /// Verifies that concurrent asynchronous opens share one provider request and instance.
         /// </summary>

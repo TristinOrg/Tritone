@@ -30,6 +30,7 @@ namespace Tritone.Unity.UI
 
         // Stores the scene UI layer root.
         private readonly UIRoot mRoot;
+        private bool mStopped;
 
         /// <summary>
         /// Initializes UI management with one scene layer root.
@@ -52,6 +53,7 @@ namespace Tritone.Unity.UI
         /// <inheritdoc />
         public IUIWindowScope CreateScope()
         {
+            ThrowIfStopped();
             return new UIWindowScope(this);
         }
 
@@ -154,6 +156,7 @@ namespace Tritone.Unity.UI
                                                EUILayer layer,
                                                EUIWindowLifetime lifetime)
         {
+            ThrowIfStopped();
             ValidateRegistration(windowType, assetPath, layer, lifetime);
             if (mWindows.TryGetValue(windowType, out var record))
                 ValidateWindowDefinition(record, windowType, assetPath, layer, lifetime);
@@ -176,6 +179,7 @@ namespace Tritone.Unity.UI
                                                EUILayer layer,
                                                EUIWindowLifetime lifetime)
         {
+            ThrowIfStopped();
             ValidateRegistration(windowType, assetPath, layer, lifetime);
             if (!mWindows.TryGetValue(windowType, out var record))
                 throw new InvalidOperationException($"Window {windowType.Name} is not registered.");
@@ -188,6 +192,8 @@ namespace Tritone.Unity.UI
         /// </summary>
         internal void ReleaseWindow(Type windowType)
         {
+            if (mStopped)
+                return;
             var record = GetRecord(windowType);
             if (record.Definition.Lifetime == EUIWindowLifetime.Application)
                 return;
@@ -207,9 +213,16 @@ namespace Tritone.Unity.UI
         /// </summary>
         protected override void OnStop()
         {
+            mStopped = true;
             foreach (var pair in mWindows)
                 ReleaseWindow(pair.Value);
             mWindows.Clear();
+        }
+
+        private void ThrowIfStopped()
+        {
+            if (mStopped)
+                throw new ObjectDisposedException(nameof(UIModule));
         }
 
         /// <summary>
