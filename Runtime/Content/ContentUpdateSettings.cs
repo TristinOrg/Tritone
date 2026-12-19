@@ -40,6 +40,8 @@ namespace Tritone.Content
             RootPath        = Path.GetFullPath(rootPath);
             mRootPrefix     = EnsureDirectorySeparator(RootPath);
             ManifestFileName = ValidateRelativePath(manifestFileName, nameof(manifestFileName));
+            if (IsSameOrChild(ManifestFileName, TransactionDirectoryName))
+                throw new ArgumentException("The manifest cannot be stored in private update storage.", nameof(manifestFileName));
             ManifestPath     = ResolveRelativePath(ManifestFileName);
             TransactionPath  = ResolveRelativePath(TransactionDirectoryName);
         }
@@ -52,13 +54,18 @@ namespace Tritone.Content
         public string ResolveBundlePath(string fileName)
         {
             var relativePath = ValidateRelativePath(fileName, nameof(fileName));
-            if (string.Equals(relativePath, ManifestFileName, StringComparison.OrdinalIgnoreCase))
+            if (IsSameOrChild(relativePath, ManifestFileName) || IsSameOrChild(ManifestFileName, relativePath))
                 throw new InvalidOperationException($"Bundle file '{fileName}' conflicts with the local manifest.");
-            if (relativePath.StartsWith(TransactionDirectoryName + "/", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(relativePath, TransactionDirectoryName, StringComparison.OrdinalIgnoreCase))
+            if (IsSameOrChild(relativePath, TransactionDirectoryName))
                 throw new InvalidOperationException($"Bundle file '{fileName}' conflicts with private update storage.");
 
             return ResolveRelativePath(relativePath);
+        }
+
+        private static bool IsSameOrChild(string path, string parent)
+        {
+            return path.StartsWith(parent, StringComparison.OrdinalIgnoreCase) &&
+                   (path.Length == parent.Length || path[parent.Length] == '/');
         }
 
         /// <summary>
@@ -88,15 +95,21 @@ namespace Tritone.Content
         {
             if (string.IsNullOrWhiteSpace(relativePath))
                 throw new ArgumentException("A relative content path is required.", parameterName);
-            if (Path.IsPathRooted(relativePath) || relativePath.IndexOf('\\') >= 0)
-                throw new ArgumentException("Content paths must be portable forward-slash relative paths.", parameterName);
-
-            var segments = relativePath.Split('/');
-            for (int i = 0, cnt = segments.Length; i < cnt; i++)
+            // Check segments in place. File-system normalization differs across Unity targets.
+            var start = 0;
+            for (var i = 0; i <= relativePath.Length; i++)
             {
-                var segment = segments[i];
-                if (segment.Length == 0 || segment == "." || segment == "..")
-                    throw new ArgumentException("Content paths cannot contain empty, current, or parent segments.", parameterName);
+                if (i == relativePath.Length || relativePath[i] == '/')
+                {
+                    if (start == i || relativePath[i - 1] == '.' || relativePath[i - 1] == ' ')
+                        throw new ArgumentException("Content paths cannot contain empty segments or segments ending in a dot or space.", parameterName);
+                    start = i + 1;
+                    continue;
+                }
+
+                var c = relativePath[i];
+                if (c < ' ' || "\\:*?\"<>|".IndexOf(c) >= 0)
+                    throw new ArgumentException("Content paths must be portable forward-slash relative paths.", parameterName);
             }
             return relativePath;
         }

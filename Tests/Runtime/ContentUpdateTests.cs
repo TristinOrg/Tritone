@@ -150,6 +150,35 @@ namespace Tritone.Tests
         /// Creates the installed manifest used by deterministic update planning tests.
         /// </summary>
         /// <returns>A validated local content manifest.</returns>
+        [TestCase(".tritone-update")]
+        [TestCase(".TRITONE-UPDATE/active.json")]
+        public void Settings_RejectManifestInsideRecoveryStorage(string fileName)
+        {
+            Assert.Throws<ArgumentException>(() => new ContentUpdateSettings(".", fileName));
+        }
+
+        [TestCase("catalog")]
+        [TestCase("catalog/active.json/child")]
+        [TestCase("CATALOG/Active.json")]
+        public void Settings_RejectBundleOverlappingManifest(string fileName)
+        {
+            var settings = new ContentUpdateSettings(".", "catalog/active.json");
+            Assert.Throws<InvalidOperationException>(() => settings.ResolveBundlePath(fileName));
+        }
+
+        [TestCase("dir/../file")]
+        [TestCase("dir//file")]
+        [TestCase("offset:stream")]
+        [TestCase("folder./file")]
+        [TestCase("folder /file")]
+        [TestCase("files/a?b")]
+        [TestCase("files/a*b")]
+        public void Settings_RejectNonPortableBundlePaths(string fileName)
+        {
+            var settings = new ContentUpdateSettings(".");
+            Assert.Throws<ArgumentException>(() => settings.ResolveBundlePath(fileName));
+        }
+
         private static ContentManifest CreateLocalManifest()
         {
             return new ContentManifest(
