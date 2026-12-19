@@ -16,6 +16,7 @@ namespace AfterHours.Editor
     {
         internal const string ClueTablePath = "Assets/AfterHours/Runtime/Resources/Tables/clues.json";
         internal const string SystemsPanelPath = "Assets/AfterHours/Runtime/Resources/UI/SystemsPanel.prefab";
+        internal const string GroupName = "After Hours Local Content";
         private const string BundleName = "after-hours-case-data";
 
         [MenuItem("Tritone/After Hours/Prepare Provider Labs")]
@@ -25,8 +26,8 @@ namespace AfterHours.Editor
                 throw new FileNotFoundException("Import the After Hours sample before preparing provider labs.", ClueTablePath);
 
             var settings = AddressableAssetSettingsDefaultObject.GetSettings(true);
-            var group = settings.FindGroup("After Hours Local Content") ??
-                        settings.CreateGroup("After Hours Local Content", false, false, true, null,
+            var group = settings.FindGroup(GroupName) ??
+                        settings.CreateGroup(GroupName, false, false, true, null,
                             typeof(ContentUpdateGroupSchema), typeof(BundledAssetGroupSchema));
             string[] paths = { ClueTablePath, SystemsPanelPath };
             string[] addresses = { "Tables/clues", "UI/SystemsPanel" };
@@ -46,7 +47,7 @@ namespace AfterHours.Editor
         public static void BuildAddressablesContent()
         {
             var settings = AddressableAssetSettingsDefaultObject.GetSettings(false);
-            if (settings == null || settings.FindGroup("After Hours Local Content") == null)
+            if (settings == null || settings.FindGroup(GroupName) == null)
             {
                 Debug.LogError("Run Prepare Provider Labs before building Addressables content.");
                 return;

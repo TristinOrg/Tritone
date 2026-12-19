@@ -73,11 +73,16 @@ namespace AfterHours.Tests
                 Directory.CreateDirectory(target);
                 File.WriteAllText(Path.Combine(root, "settings.json"), "other platform");
                 File.WriteAllText(Path.Combine(root, "manifest.json"), "manifest");
-                File.WriteAllText(Path.Combine(target, "catalog.json"), "catalog");
+                File.WriteAllText(Path.Combine(target, "catalog.hash"), "hash");
                 File.WriteAllText(bundle, "complete");
                 Assert.IsNull(AfterHoursPlayModePreparation.GetOutputStamp(target, root));
 
                 File.WriteAllText(Path.Combine(target, "settings.json"), "active platform");
+                Assert.IsNull(AfterHoursPlayModePreparation.GetOutputStamp(target, root));
+                File.WriteAllText(Path.Combine(target, "catalog.json"), "catalog");
+                Assert.IsNull(AfterHoursPlayModePreparation.GetOutputStamp(target, root));
+                string localBundle = Path.Combine(target, "afterhourslocalcontent_assets.bundle");
+                File.WriteAllText(localBundle, "local content");
                 string stamp = AfterHoursPlayModePreparation.GetOutputStamp(target, root);
                 Assert.IsNotNull(stamp);
                 Assert.AreEqual(stamp, AfterHoursPlayModePreparation.GetOutputStamp(target, root));

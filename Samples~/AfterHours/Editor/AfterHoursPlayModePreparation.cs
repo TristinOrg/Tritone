@@ -5,6 +5,8 @@ using System.IO;
 using System.Net.NetworkInformation;
 using AfterHours.Bootstrap;
 using UnityEditor;
+using UnityEditor.AddressableAssets;
+using UnityEditor.AddressableAssets.Settings.GroupSchemas;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
@@ -84,22 +86,40 @@ namespace AfterHours.Editor
 
         private static string GetBuildStamp()
         {
-            string outputs = GetOutputStamp(Addressables.BuildPath, AfterHoursAssetBundleBootstrap.ContentRoot);
+            var settings = AddressableAssetSettingsDefaultObject.GetSettings(false);
+            var group = settings?.FindGroup(AfterHoursContentAuthoring.GroupName);
+            var schema = group?.GetSchema<BundledAssetGroupSchema>();
+            if (schema == null)
+                return null;
+
+            string pattern = schema.BundleNaming is BundledAssetGroupSchema.BundleNamingStyle.OnlyHash or
+                BundledAssetGroupSchema.BundleNamingStyle.FileNameHash ? "*.bundle" : "afterhourslocalcontent*.bundle";
+            string outputs = GetOutputStamp(Addressables.BuildPath, AfterHoursAssetBundleBootstrap.ContentRoot,
+                                            schema.BuildPath.GetValue(settings), pattern);
             if (outputs == null)
                 return null;
 
-            return string.Join("|", "v2", EditorUserBuildSettings.activeBuildTarget, PlayerSettings.bundleVersion,
+            return string.Join("|", "v3", EditorUserBuildSettings.activeBuildTarget, PlayerSettings.bundleVersion,
+                settings.activeProfileId, settings.currentHash,
                 AssetDatabase.GetAssetDependencyHash(AfterHoursContentAuthoring.ClueTablePath),
                 AssetDatabase.GetAssetDependencyHash(AfterHoursContentAuthoring.SystemsPanelPath), outputs);
         }
 
-        internal static string GetOutputStamp(string addressablesRoot, string bundleRoot)
+        internal static string GetOutputStamp(string addressablesRoot, string bundleRoot,
+                                              string groupRoot = null, string pattern = "afterhourslocalcontent*.bundle")
         {
             if (!Directory.Exists(addressablesRoot))
                 return null;
 
             string[] catalogs = Directory.GetFiles(addressablesRoot, "catalog.*");
-            if (catalogs.Length == 0)
+            if (!Array.Exists(catalogs, path => Path.GetExtension(path) is ".json" or ".bin" or ".bundle"))
+                return null;
+
+            groupRoot ??= addressablesRoot;
+            if (!Directory.Exists(groupRoot))
+                return null;
+            string[] bundles = Directory.GetFiles(groupRoot, pattern, SearchOption.AllDirectories);
+            if (bundles.Length == 0)
                 return null;
 
             List<string> paths = new(catalogs)
@@ -108,7 +128,7 @@ namespace AfterHours.Editor
                 Path.Combine(bundleRoot, "manifest.json"),
                 Path.Combine(bundleRoot, "after-hours-case-data")
             };
-            paths.AddRange(Directory.GetFiles(addressablesRoot, "afterhourslocalcontent*.bundle", SearchOption.AllDirectories));
+            paths.AddRange(bundles);
             paths.Sort(StringComparer.Ordinal);
 
             List<string> entries = new();
