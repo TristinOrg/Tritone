@@ -164,7 +164,7 @@ namespace Tritone.Unity.UI
             else
             {
                 WindowDefinition definition = new(assetPath, layer, lifetime);
-                record = new(definition);
+                record = new(definition, this);
                 mWindows.Add(windowType, record);
             }
 
@@ -394,6 +394,7 @@ namespace Tritone.Unity.UI
             var parent = mRoot.GetLayer(layer);
             var order  = FirstLayerOrder + (int)layer * LayerOrderStride;
             var limit  = order + LayerOrderStride;
+            WindowRecord previous = null;
             for (int i = 0, count = parent.childCount; i < count; i++)
             {
                 var child = parent.GetChild(i).gameObject;
@@ -403,6 +404,10 @@ namespace Tritone.Unity.UI
                 var view = record.View;
                 if (!view)
                     continue;
+                if (previous != null)
+                    previous.View.RefreshLayer = previous.RefreshLayer;
+                previous = record;
+                view.RefreshLayer = null;
                 view.ApplySortingOrder(ref order, limit);
                 if (order > limit)
                     throw new InvalidOperationException($"UI layer {layer} contains more than {LayerOrderStride} preprocessed sorting nodes.");
@@ -511,6 +516,7 @@ namespace Tritone.Unity.UI
         {
             // Stores the immutable runtime definition.
             internal readonly WindowDefinition Definition;
+            internal readonly Action RefreshLayer;
 
             // Stores the loaded provider prefab while this record owns it.
             internal GameObject Prefab;
@@ -534,9 +540,10 @@ namespace Tritone.Unity.UI
             /// <summary>
             /// Initializes one empty runtime record.
             /// </summary>
-            internal WindowRecord(WindowDefinition definition)
+            internal WindowRecord(WindowDefinition definition, UIModule owner)
             {
-                Definition = definition;
+                Definition   = definition;
+                RefreshLayer = () => owner.RefreshSortingOrders(definition.Layer);
             }
         }
 

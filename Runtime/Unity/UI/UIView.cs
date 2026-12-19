@@ -39,6 +39,9 @@ namespace Tritone.Unity.UI
         /// </summary>
         private bool mHasSortingOrder;
 
+        // Set only for windows with later siblings whose sorting orders may need to move.
+        internal Action RefreshLayer;
+
         /// <summary>
         /// Applies consecutive sorting orders to every preprocessed render node.
         /// </summary>
@@ -83,6 +86,11 @@ namespace Tritone.Unity.UI
             mSubViews.Add(subView);
             if (mHasSortingOrder && subView.gameObject.activeInHierarchy)
             {
+                if (RefreshLayer != null)
+                {
+                    RefreshLayer();
+                    return;
+                }
                 var order = mNextSortingOrder;
                 subView.ApplySortingOrder(ref order, mSortingOrderLimit);
                 mNextSortingOrder = order;
@@ -112,6 +120,7 @@ namespace Tritone.Unity.UI
         internal void ClearSubViews()
         {
             mSubViews?.Clear();
+            RefreshSortingOrder();
         }
 
         /// <summary>

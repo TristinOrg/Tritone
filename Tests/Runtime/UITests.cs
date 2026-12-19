@@ -106,6 +106,49 @@ namespace Tritone.Tests
         }
 
         [Test]
+        public void WindowSorting_AppendingAChildKeepsLaterWindowsInFront()
+        {
+            using UITestEnvironment environment = new();
+            GameObject overlay = new("Overlay");
+            overlay.SetActive(false);
+            try
+            {
+                overlay.AddComponent<UITestView>();
+                overlay.AddComponent<SortingOverlay>();
+                environment.Provider.AddPrefab("UI/Overlay", overlay);
+                using var scope = environment.UIService.CreateScope();
+                scope.AddWindow(typeof(UITestWindow), "UI/Base", EUILayer.Normal, EUIWindowLifetime.Module);
+                scope.AddWindow(typeof(SortingOverlay), "UI/Overlay", EUILayer.Normal, EUIWindowLifetime.Module);
+                var lower = (UITestWindow)environment.UIService.OpenWindow(typeof(UITestWindow));
+                var upper = (SortingOverlay)environment.UIService.OpenWindow(typeof(SortingOverlay));
+                var baseView = lower.GetComponent<UITestView>();
+                var topView = upper.GetComponent<UITestView>();
+                var first = AddSortingNode(baseView);
+                var last = AddSortingNode(topView);
+                environment.UIService.OpenWindow(typeof(SortingOverlay));
+                GameObject child = new("Child", typeof(SortingTestView));
+                child.transform.SetParent(lower.transform, false);
+                var childView = child.GetComponent<SortingTestView>();
+                var middle = AddSortingNode(childView);
+
+                baseView.AddSubView(childView);
+                Assert.Less(first.sortingOrder, middle.sortingOrder);
+                Assert.Less(middle.sortingOrder, last.sortingOrder);
+            }
+            finally
+            {
+                Object.DestroyImmediate(overlay);
+            }
+        }
+
+        private static SpriteRenderer AddSortingNode(UIView view)
+        {
+            var renderer = view.gameObject.AddComponent<SpriteRenderer>();
+            view.SortingNodes = new[] { new UISortingNode { Target = renderer } };
+            return renderer;
+        }
+
+        [Test]
         public void ScopeDisposal_RemovesWindowEvenIfProviderReleaseFails()
         {
             using UITestEnvironment environment = new();
@@ -585,6 +628,8 @@ namespace Tritone.Tests
     public sealed class SortingTestView : UIView
     {
     }
+
+    public sealed class SortingOverlay : UIWindow<UITestView> { }
 
     /// <summary>
     /// Provides one concrete cached window for UI tests.
