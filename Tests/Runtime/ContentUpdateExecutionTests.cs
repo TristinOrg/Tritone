@@ -458,6 +458,27 @@ namespace Tritone.Tests
             });
         }
 
+        [Test]
+        public void Provider_BlocksActivationUntilTheLastSharedLeaseIsReleased()
+        {
+            var source = new FakeBundleSource();
+            var login = new BundleTestAsset("Login");
+            source.AddAsset("ui", "Login.prefab", login);
+            var provider = new ContentAssetBundleProvider(new ContentUpdateSettings(mRootPath), mSerializer, source);
+            provider.Activate(new ContentManifest("1",
+                new[] { CreateBundle("ui", "ui.bundle", new byte[] { 1 }) },
+                new[] { new ContentAsset("Login", "ui", "Login.prefab") }));
+
+            provider.Load("Login", typeof(BundleTestAsset));
+            provider.Load("Login", typeof(BundleTestAsset));
+            provider.Release(login);
+            Assert.Throws<InvalidOperationException>(provider.BeginUpdate);
+            provider.Release(login);
+            provider.BeginUpdate();
+            Assert.Throws<InvalidOperationException>(() => provider.Load("Login", typeof(BundleTestAsset)));
+            provider.EndUpdate();
+        }
+
         /// <summary>
         /// Advances one asynchronous test without blocking the Unity synchronization context.
         /// </summary>

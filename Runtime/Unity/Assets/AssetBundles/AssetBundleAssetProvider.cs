@@ -36,6 +36,9 @@ namespace Tritone.Unity.Assets.AssetBundles
         /// </summary>
         private readonly bool mUnloadAllLoadedObjects;
 
+        // The activation gate uses the same lease index as Release.
+        internal bool HasActiveLeases => mAssetLeases.Count != 0;
+
         /// <summary>
         /// Initializes one dependency-aware AssetBundle provider.
         /// </summary>

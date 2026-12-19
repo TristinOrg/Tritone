@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
 using Tritone.Assets;
 using Tritone.Content;
@@ -15,15 +14,8 @@ namespace Tritone.Unity.ContentUpdates
         // Opens physical AssetBundle handles beneath the local content root.
         private readonly IAssetBundleSource mBundleSource;
 
-        // Stores provider ownership for every returned asset object.
-        private readonly Dictionary<object, List<AssetBundleAssetProvider>> mAssetLeases =
-            new(ReferenceComparer.Instance);
-
         // Stores the currently active immutable manifest provider.
         private AssetBundleAssetProvider mProvider;
-
-        // Stores the number of active provider asset references.
-        private int mReferenceCount;
 
         // Stores the number of provider operations awaiting completion.
         private int mPendingCount;
@@ -54,9 +46,15 @@ namespace Tritone.Unity.ContentUpdates
         public object Load(string path, Type assetType)
         {
             var provider = GetRequiredProvider();
-            var asset    = provider.Load(path, assetType);
-            Track(asset, provider);
-            return asset;
+            mPendingCount++;
+            try
+            {
+                return provider.Load(path, assetType);
+            }
+            finally
+            {
+                mPendingCount--;
+            }
         }
 
         /// <inheritdoc />
@@ -66,9 +64,7 @@ namespace Tritone.Unity.ContentUpdates
             mPendingCount++;
             try
             {
-                var asset = await provider.LoadAsync(path, assetType);
-                Track(asset, provider);
-                return asset;
+                return await provider.LoadAsync(path, assetType);
             }
             finally
             {
@@ -79,19 +75,15 @@ namespace Tritone.Unity.ContentUpdates
         /// <inheritdoc />
         public void Release(object asset)
         {
-            if (asset == null ||
-                !mAssetLeases.TryGetValue(asset, out var leases) ||
-                leases.Count == 0)
-                return;
-
-            var lastIndex = leases.Count - 1;
-            var provider  = leases[lastIndex];
-            leases.RemoveAt(lastIndex);
-            if (leases.Count == 0)
-                mAssetLeases.Remove(asset);
-
-            mReferenceCount--;
-            provider.Release(asset);
+            mPendingCount++;
+            try
+            {
+                mProvider?.Release(asset);
+            }
+            finally
+            {
+                mPendingCount--;
+            }
         }
 
         /// <summary>
@@ -102,7 +94,7 @@ namespace Tritone.Unity.ContentUpdates
         {
             if (manifest == null)
                 throw new ArgumentNullException(nameof(manifest));
-            if (mReferenceCount > 0 || mPendingCount > 0)
+            if (mPendingCount > 0 || mProvider?.HasActiveLeases == true)
                 throw new InvalidOperationException(
                     "Updated content cannot be activated while old assets are loaded or loading.");
 
@@ -117,7 +109,7 @@ namespace Tritone.Unity.ContentUpdates
         {
             if (mUpdating)
                 throw new InvalidOperationException("A content activation gate is already active.");
-            if (mReferenceCount > 0 || mPendingCount > 0)
+            if (mPendingCount > 0 || mProvider?.HasActiveLeases == true)
                 throw new InvalidOperationException(
                     "Content cannot be updated while old assets are loaded or loading.");
 
@@ -130,22 +122,6 @@ namespace Tritone.Unity.ContentUpdates
         internal void EndUpdate()
         {
             mUpdating = false;
-        }
-
-        /// <summary>
-        /// Records which immutable provider must receive one future asset release.
-        /// </summary>
-        /// <param name="asset">The asset returned by the provider.</param>
-        /// <param name="provider">The provider that owns the asset reference.</param>
-        private void Track(object asset, AssetBundleAssetProvider provider)
-        {
-            if (!mAssetLeases.TryGetValue(asset, out var leases))
-            {
-                leases = new();
-                mAssetLeases.Add(asset, leases);
-            }
-            leases.Add(provider);
-            mReferenceCount++;
         }
 
         /// <summary>
