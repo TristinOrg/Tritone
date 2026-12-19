@@ -267,21 +267,10 @@ namespace Tritone.Tests
         public void WindowComposition_ReusesItemsAndPanels()
         {
             using UITestEnvironment environment = new();
-            GameObject itemPrefab = new("UITestItemPrefab");
-            itemPrefab.SetActive(false);
-            itemPrefab.AddComponent<UITestItemView>();
-            itemPrefab.AddComponent<UITestItem>();
-            Assert.IsNotNull(itemPrefab.GetComponent<UITestItem>());
-            GameObject panelPrefab = new("UITestPanelPrefab");
-            panelPrefab.SetActive(false);
-            panelPrefab.AddComponent<UITestPanelView>();
-            panelPrefab.AddComponent<UITestPanel>();
-            environment.Provider.AddPrefab("UI/TestItem", itemPrefab);
-            environment.Provider.AddPrefab("UI/TestPanel", panelPrefab);
-            var scope = environment.UIService.CreateScope();
-            scope.AddWindow(typeof(UITestWindow), "UI/TestWindow", EUILayer.Normal, EUIWindowLifetime.Module);
-            var window = (UITestWindow)environment.UIService.OpenWindow(typeof(UITestWindow));
-            window.ConfigureTestComposition();
+            environment.AddTemplate("UI/TestItem", typeof(UITestItemView), typeof(UITestItem));
+            environment.AddTemplate("UI/TestPanel", typeof(UITestPanelView), typeof(UITestPanel));
+            using var scope = environment.UIService.CreateScope();
+            var window = environment.OpenCompositionWindow(scope);
 
             var firstItem       = window.CreateTestItem(window.transform);
             var firstItemObject = firstItem.gameObject;
@@ -300,8 +289,6 @@ namespace Tritone.Tests
             Assert.IsFalse(secondItem.gameObject.activeInHierarchy);
             scope.Dispose();
             Assert.AreEqual(3, environment.Provider.ReleaseCount);
-            Object.DestroyImmediate(itemPrefab);
-            Object.DestroyImmediate(panelPrefab);
         }
 
         /// <summary>
@@ -311,20 +298,10 @@ namespace Tritone.Tests
         public void WindowComposition_RepeatedOpenCloseReusesPrefabsAndInstances()
         {
             using UITestEnvironment environment = new();
-            GameObject itemPrefab = new("UITestItemPrefab");
-            itemPrefab.SetActive(false);
-            itemPrefab.AddComponent<UITestItemView>();
-            itemPrefab.AddComponent<UITestItem>();
-            GameObject panelPrefab = new("UITestPanelPrefab");
-            panelPrefab.SetActive(false);
-            panelPrefab.AddComponent<UITestPanelView>();
-            panelPrefab.AddComponent<UITestPanel>();
-            environment.Provider.AddPrefab("UI/TestItem", itemPrefab);
-            environment.Provider.AddPrefab("UI/TestPanel", panelPrefab);
-            var scope = environment.UIService.CreateScope();
-            scope.AddWindow(typeof(UITestWindow), "UI/TestWindow", EUILayer.Normal, EUIWindowLifetime.Module);
-            var window           = (UITestWindow)environment.UIService.OpenWindow(typeof(UITestWindow));
-            window.ConfigureTestComposition();
+            environment.AddTemplate("UI/TestItem", typeof(UITestItemView), typeof(UITestItem));
+            environment.AddTemplate("UI/TestPanel", typeof(UITestPanelView), typeof(UITestPanel));
+            using var scope = environment.UIService.CreateScope();
+            var window = environment.OpenCompositionWindow(scope);
             var firstItem        = window.CreateTestItem(window.transform);
             var firstItemObject  = firstItem.gameObject;
             var firstPanel       = window.OpenTestPanel();
@@ -341,8 +318,6 @@ namespace Tritone.Tests
             Assert.AreEqual(3, environment.Provider.LoadCount);
             scope.Dispose();
             Assert.AreEqual(3, environment.Provider.ReleaseCount);
-            Object.DestroyImmediate(itemPrefab);
-            Object.DestroyImmediate(panelPrefab);
         }
 
         /// <summary>
@@ -352,20 +327,10 @@ namespace Tritone.Tests
         public void WindowComposition_NestedPanelUsesConfiguredParent()
         {
             using UITestEnvironment environment = new();
-            GameObject panelPrefab = new("UITestPanelPrefab");
-            panelPrefab.SetActive(false);
-            panelPrefab.AddComponent<UITestPanelView>();
-            panelPrefab.AddComponent<UITestPanel>();
-            GameObject nestedPrefab = new("UITestNestedPanelPrefab");
-            nestedPrefab.SetActive(false);
-            nestedPrefab.AddComponent<UITestNestedPanelView>();
-            nestedPrefab.AddComponent<UITestNestedPanel>();
-            environment.Provider.AddPrefab("UI/TestPanel", panelPrefab);
-            environment.Provider.AddPrefab("UI/TestNestedPanel", nestedPrefab);
-            var scope = environment.UIService.CreateScope();
-            scope.AddWindow(typeof(UITestWindow), "UI/TestWindow", EUILayer.Normal, EUIWindowLifetime.Module);
-            var window      = (UITestWindow)environment.UIService.OpenWindow(typeof(UITestWindow));
-            window.ConfigureTestComposition();
+            environment.AddTemplate("UI/TestPanel", typeof(UITestPanelView), typeof(UITestPanel));
+            environment.AddTemplate("UI/TestNestedPanel", typeof(UITestNestedPanelView), typeof(UITestNestedPanel));
+            using var scope = environment.UIService.CreateScope();
+            var window = environment.OpenCompositionWindow(scope);
             var parentPanel = window.OpenTestPanel();
             window.AddTestNestedPanel(parentPanel.transform);
             var nestedPanel = window.OpenTestNestedPanel();
@@ -374,8 +339,6 @@ namespace Tritone.Tests
             Assert.IsTrue(window.CloseTestNestedPanel());
             Assert.IsTrue(parentPanel.gameObject.activeSelf);
             scope.Dispose();
-            Object.DestroyImmediate(panelPrefab);
-            Object.DestroyImmediate(nestedPrefab);
         }
 
         /// <summary>
@@ -385,14 +348,10 @@ namespace Tritone.Tests
         public void WindowComposition_MissingComponentsRollBackAssetReferences()
         {
             using UITestEnvironment environment = new();
-            GameObject invalidItemPrefab  = new("InvalidItemPrefab");
-            GameObject invalidPanelPrefab = new("InvalidPanelPrefab");
-            environment.Provider.AddPrefab("UI/TestItem", invalidItemPrefab);
-            environment.Provider.AddPrefab("UI/TestPanel", invalidPanelPrefab);
-            var scope = environment.UIService.CreateScope();
-            scope.AddWindow(typeof(UITestWindow), "UI/TestWindow", EUILayer.Normal, EUIWindowLifetime.Module);
-            var window = (UITestWindow)environment.UIService.OpenWindow(typeof(UITestWindow));
-            window.ConfigureTestComposition();
+            environment.AddTemplate("UI/TestItem");
+            environment.AddTemplate("UI/TestPanel");
+            using var scope = environment.UIService.CreateScope();
+            var window = environment.OpenCompositionWindow(scope);
 
             Assert.Throws<InvalidOperationException>(() => window.CreateTestItem(window.transform));
             Assert.Throws<InvalidOperationException>(() => window.OpenTestPanel());
@@ -400,8 +359,6 @@ namespace Tritone.Tests
 
             scope.Dispose();
             Assert.AreEqual(3, environment.Provider.ReleaseCount);
-            Object.DestroyImmediate(invalidItemPrefab);
-            Object.DestroyImmediate(invalidPanelPrefab);
         }
 
         /// <summary>
@@ -496,14 +453,38 @@ namespace Tritone.Tests
             UIService = Application.Services.GetRequired<IUIService>();
         }
 
+        internal void AddTemplate(string path, params Type[] components)
+        {
+            GameObject template = new(path);
+            template.SetActive(false);
+            template.transform.SetParent(mRootObject.transform, false);
+            foreach (var component in components)
+                template.AddComponent(component);
+            Provider.AddPrefab(path, template);
+        }
+
+        internal UITestWindow OpenCompositionWindow(IUIWindowScope scope)
+        {
+            scope.AddWindow(typeof(UITestWindow), "UI/TestWindow", EUILayer.Normal, EUIWindowLifetime.Module);
+            var window = (UITestWindow)UIService.OpenWindow(typeof(UITestWindow));
+            window.ConfigureTestComposition();
+            return window;
+        }
+
         /// <summary>
         /// Stops the application and destroys all source test objects.
         /// </summary>
         public void Dispose()
         {
-            Application.Stop();
-            Object.DestroyImmediate(mRootObject);
-            Object.DestroyImmediate(mPrefabObject);
+            try
+            {
+                Application.Stop();
+            }
+            finally
+            {
+                Object.DestroyImmediate(mRootObject);
+                Object.DestroyImmediate(mPrefabObject);
+            }
         }
     }
 
