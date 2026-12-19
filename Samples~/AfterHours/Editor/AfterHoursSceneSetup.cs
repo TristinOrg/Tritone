@@ -55,12 +55,18 @@ namespace AfterHours.Editor
 
         private static bool EnsureSampleLocation()
         {
-            if (AssetDatabase.IsValidFolder(SampleFolder))
-                return true;
-
             string hubPath = AssetDatabase.GUIDToAssetPath(HubGuid);
+            if (AssetDatabase.IsValidFolder(SampleFolder))
+            {
+                if (hubPath == ScenePath("SampleHub"))
+                    return true;
+                Debug.LogError($"Cannot prepare Tritone because '{SampleFolder}' is already occupied by another import.");
+                return false;
+            }
+
             string folder  = Path.GetDirectoryName(Path.GetDirectoryName(hubPath))?.Replace('\\', '/');
-            if (string.IsNullOrEmpty(folder) || !folder.StartsWith("Assets/", System.StringComparison.Ordinal))
+            if (string.IsNullOrEmpty(folder) || !folder.StartsWith("Assets/", System.StringComparison.Ordinal) ||
+                hubPath != folder + "/Scenes/SampleHub.unity")
             {
                 Debug.LogError("Import the Tritone Feature Playground sample before opening its Hub.");
                 return false;
@@ -77,20 +83,32 @@ namespace AfterHours.Editor
         /// <summary>Registers the authored sample routes in the host Build Settings.</summary>
         public static void RegisterSampleScenes()
         {
-            EditorBuildSettings.scenes = MergeBuildScenes(EditorBuildSettings.scenes);
+            var current = EditorBuildSettings.scenes;
+            var merged = MergeBuildScenes(current);
+            if (current.Length == merged.Length)
+            {
+                int index = 0;
+                while (index < current.Length && current[index].path == merged[index].path && current[index].enabled == merged[index].enabled)
+                    index++;
+                if (index == current.Length)
+                    return;
+            }
+            EditorBuildSettings.scenes = merged;
         }
 
         internal static EditorBuildSettingsScene[] MergeBuildScenes(IEnumerable<EditorBuildSettingsScene> entries)
         {
             List<string> paths = new() { ScenePath("SampleHub") };
+            HashSet<string> registered = new(paths, System.StringComparer.Ordinal);
             foreach (var feature in AfterHoursFeatureCatalog.Load().Features)
-                if (!string.IsNullOrEmpty(feature.ScenePath) && !paths.Contains(feature.ScenePath))
+                if (!string.IsNullOrEmpty(feature.ScenePath) && registered.Add(feature.ScenePath))
                     paths.Add(feature.ScenePath);
 
+            registered.Add(ScenePath("NeighborhoodCase"));
+            registered.Add(ScenePath("AfterHoursEntry"));
             List<EditorBuildSettingsScene> scenes = new();
             foreach (var entry in entries)
-                if (!paths.Contains(entry.path) && entry.path != ScenePath("NeighborhoodCase") &&
-                    entry.path != ScenePath("AfterHoursEntry"))
+                if (!registered.Contains(entry.path))
                     scenes.Add(entry);
 
             foreach (string path in paths)
