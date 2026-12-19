@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -57,9 +58,9 @@ namespace Tritone.Content
             var remoteManifest = mSerializer.Deserialize(remoteContent) ??
                                  throw new InvalidDataException("The manifest serializer returned null.");
             mSettings.ValidateBundlePaths(remoteManifest);
-            var plan = ContentUpdatePlanner.CreatePlan(localManifest,
-                                                       remoteManifest,
-                                                       CanReuseLocalFile);
+            var damaged = await FindDamagedFilesAsync(localManifest, remoteManifest, cancellationToken);
+            var plan = ContentUpdatePlanner.CreatePlan(localManifest, remoteManifest,
+                damaged == null ? null : bundle => !damaged.Contains(bundle.FileName));
             cancellationToken.ThrowIfCancellationRequested();
             if (!plan.HasChanges)
             {
@@ -107,15 +108,37 @@ namespace Tritone.Content
             return new ContentUpdateResult(localManifest, remoteManifest, plan);
         }
 
-        /// <summary>
-        /// Confirms that a manifest-matching local file physically exists with the expected size.
-        /// </summary>
-        /// <param name="bundle">The remote bundle whose local file may be reused.</param>
-        /// <returns>True when the local file exists with the manifest size.</returns>
-        private bool CanReuseLocalFile(ContentBundle bundle)
+        // A matching manifest cannot establish the integrity of the installed bytes.
+        // Stream only potential reuse candidates, without scheduling a Unity frame per file.
+        private async Task<HashSet<string>> FindDamagedFilesAsync(ContentManifest local,
+                                                                   ContentManifest remote,
+                                                                   CancellationToken cancellationToken)
         {
-            var path = mSettings.ResolveBundlePath(bundle.FileName);
-            return File.Exists(path) && new FileInfo(path).Length == bundle.Size;
+            if (local == null)
+                return null;
+
+            HashSet<string> damaged = null;
+            var bundles = remote.Bundles;
+            for (var i = 0; i < bundles.Count; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var bundle = bundles[i];
+                if (!ContentUpdatePlanner.HasMatchingLocalFile(local, bundle))
+                    continue;
+
+                var file = new FileInfo(mSettings.ResolveBundlePath(bundle.FileName));
+                if (file.Exists && file.Length == bundle.Size)
+                {
+                    var hash = await ContentHashUtility.ComputeSha256Async(file.FullName, cancellationToken)
+                                                       .ConfigureAwait(false);
+                    if (string.Equals(hash, bundle.Hash, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                }
+
+                damaged ??= new HashSet<string>(StringComparer.Ordinal);
+                damaged.Add(bundle.FileName);
+            }
+            return damaged;
         }
 
         /// <summary>

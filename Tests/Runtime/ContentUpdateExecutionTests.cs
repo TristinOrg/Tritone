@@ -436,6 +436,28 @@ namespace Tritone.Tests
             Assert.IsFalse(Directory.Exists(settings.TransactionPath));
         }
 
+        [UnityTest]
+        public IEnumerator UpdateAsync_RepairsCorruptionWithoutASizeChange()
+        {
+            return RunAsync(async () =>
+            {
+                var bytes = new byte[] { 1, 2, 3 };
+                var source = new MemoryContentUpdateSource(mSerializer);
+                source.SetContent(CreateManifest("1", "ui.bundle", bytes), "ui.bundle", bytes);
+                var settings = new ContentUpdateSettings(mRootPath);
+                var updater = new ContentUpdater(settings, source, mSerializer);
+                await updater.UpdateAsync();
+                var path = settings.ResolveBundlePath("ui.bundle");
+                File.WriteAllBytes(path, new byte[] { 3, 2, 1 });
+
+                var result = await updater.UpdateAsync();
+
+                Assert.IsTrue(result.Updated);
+                Assert.IsFalse(result.Plan.ManifestChanged);
+                CollectionAssert.AreEqual(bytes, File.ReadAllBytes(path));
+            });
+        }
+
         /// <summary>
         /// Advances one asynchronous test without blocking the Unity synchronization context.
         /// </summary>

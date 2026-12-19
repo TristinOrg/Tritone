@@ -62,7 +62,7 @@ namespace Tritone.Content
         /// <param name="localManifest">The currently installed manifest, or null.</param>
         /// <param name="remoteBundle">The required remote bundle definition.</param>
         /// <returns>True when no download is required for the remote bundle.</returns>
-        private static bool HasMatchingLocalFile(ContentManifest localManifest,
+        internal static bool HasMatchingLocalFile(ContentManifest localManifest,
                                                  ContentBundle remoteBundle)
         {
             if (localManifest == null)
