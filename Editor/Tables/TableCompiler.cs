@@ -60,8 +60,8 @@ namespace Tritone.Editor.Tables
         internal TableBuildResult Compile(TableSchema schema, bool removeObsoleteSources)
         {
             var allDiagnostics = new TableDiagnosticCollection();
-            var outputs     = new List<(string Path, string Content)>();
-            var tables      = TableDirectoryDiscovery.Discover(schema, allDiagnostics);
+            var outputs        = new List<(string Path, string Content)>();
+            var tables         = TableDirectoryDiscovery.Discover(schema, allDiagnostics);
             ValidateSchema(schema, tables, allDiagnostics);
             if (schema == null || tables.Length == 0 || string.IsNullOrWhiteSpace(schema.Namespace))
                 return new TableBuildResult(false, false, allDiagnostics.ToArray());
@@ -272,7 +272,7 @@ namespace Tritone.Editor.Tables
             {
                 var relative = table.DataFile.Replace('\\', '/');
                 if (Path.IsPathRooted(relative) || relative.Contains(":") || Array.Exists(relative.Split('/'),
-                        part => string.IsNullOrWhiteSpace(part) || part == ".." || part == "."))
+                        part => string.IsNullOrWhiteSpace(part) || part == "..") || Path.GetFileName(relative) == ".")
                     diagnostics.Error("TRT-TABLE-4002", $"Table '{table.Name}' data file must be relative to the data output directory.",
                                       new TableSourceLocation(table.Source, 0, 0));
             }
