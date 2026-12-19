@@ -77,7 +77,7 @@ namespace Tritone.Unity.Input
                     var value = mSource.GetAxis(binding.Action);
                     if (Math.Abs(value) < binding.DeadZone)
                         value = 0.0f;
-                    if (Math.Abs(value - binding.LastValue) < binding.DeadZone)
+                    if (value == binding.LastValue || Math.Abs(value - binding.LastValue) < binding.DeadZone)
                         continue;
                     binding.LastValue = value;
                     binding.AxisCallback.Invoke(value);

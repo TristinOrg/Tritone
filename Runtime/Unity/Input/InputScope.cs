@@ -29,7 +29,7 @@ namespace Tritone.Unity.Input
         public void BindAxis(string action, Action<float> callback, float deadZone = 0.001f)
         {
             Validate(action, callback);
-            if (deadZone < 0.0f || deadZone > 1.0f)
+            if (float.IsNaN(deadZone) || deadZone < 0.0f || deadZone > 1.0f)
                 throw new ArgumentOutOfRangeException(nameof(deadZone));
             Add(new InputBinding(action, callback, deadZone));
         }

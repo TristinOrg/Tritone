@@ -61,6 +61,25 @@ namespace Tritone.Tests
             Assert.Throws<ObjectDisposedException>(() => second.BindButton("Jump", () => { }));
         }
 
+        [Test]
+        public void BindAxis_RejectsNaNAndDispatchesOnlyChangesAtZeroDeadZone()
+        {
+            TestInputSource source = new();
+            using var app = new GameApplicationBuilder().UseInput(source).Build();
+            app.Start();
+            using var scope = app.Services.GetRequired<IInputService>().CreateScope();
+            List<float> values = new();
+            Assert.Throws<ArgumentOutOfRangeException>(() => scope.BindAxis("Move", values.Add, float.NaN));
+            scope.BindAxis("Move", values.Add, 0);
+            app.Update(default);
+            source.Axis = 0.5f;
+            app.Update(default);
+            app.Update(default);
+            source.Axis = 0;
+            app.Update(default);
+            CollectionAssert.AreEqual(new[] { 0.5f, 0f }, values);
+        }
+
         private sealed class InputConsumer : ModuleBase
         {
             internal int ButtonCount;
