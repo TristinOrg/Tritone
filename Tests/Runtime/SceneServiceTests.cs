@@ -142,6 +142,28 @@ namespace Tritone.Tests
         }
 
         [Test]
+        public void SwitchAsync_FailedProgressWaitsForTargetBeforeRollback()
+        {
+            List<string> events = new();
+            TestSceneBackend backend = new("Startup", events) { DelayLoading = true };
+            using var app = CreateApplication(backend, events);
+            var scenes = app.Services.GetRequired<ISceneService>();
+            var reports = 0;
+            var pending = scenes.SwitchAsync<FirstSceneModule>("Battle", _ =>
+            {
+                reports++;
+                throw new InvalidOperationException("Test progress failed.");
+            });
+
+            Assert.IsTrue(scenes.IsSwitching);
+            backend.CompleteLoading();
+            Assert.Throws<InvalidOperationException>(() => pending.GetAwaiter().GetResult());
+            Assert.AreEqual(1, reports);
+            Assert.IsFalse(backend.IsLoaded("Battle"));
+            Assert.AreEqual("Startup", backend.ActiveSceneName);
+        }
+
+        [Test]
         public void SwitchAsync_KeepsTheActiveSceneWhenCalledByItsPath()
         {
             List<string> events = new();
@@ -346,6 +368,7 @@ namespace Tritone.Tests
                 if (DelayLoading)
                 {
                     mLoadCompletion = new();
+                    progress?.Invoke(0.5f);
                     await mLoadCompletion.Task;
                 }
 

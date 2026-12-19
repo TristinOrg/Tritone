@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.ExceptionServices;
 using System.Threading.Tasks;
 using Tritone.Kernel;
 using Tritone.Scenes;
@@ -158,7 +159,10 @@ namespace Tritone.Unity.Scenes
                 if (!sameScene && !mBackend.IsLoaded(sceneName))
                 {
                     loadedTarget = true;
-                    await mBackend.LoadAsync(sceneName, progress);
+                    if (progress == null)
+                        await mBackend.LoadAsync(sceneName, null);
+                    else
+                        await LoadWithProgressAsync(sceneName, progress);
                 }
                 else
                     progress?.Invoke(1.0f);
@@ -195,6 +199,28 @@ namespace Tritone.Unity.Scenes
                     await mBackend.UnloadAsync(sceneName);
                 throw;
             }
+        }
+
+        // Unity cannot cancel a started additive load. Defer a listener failure until
+        // completion so the transition can still find and unload the target.
+        private async Task LoadWithProgressAsync(string sceneName, Action<float> progress)
+        {
+            ExceptionDispatchInfo failure = null;
+            await mBackend.LoadAsync(sceneName, value =>
+            {
+                if (failure != null || mStopped)
+                    return;
+
+                try
+                {
+                    progress(value);
+                }
+                catch (Exception error)
+                {
+                    failure = ExceptionDispatchInfo.Capture(error);
+                }
+            });
+            failure?.Throw();
         }
 
         /// <summary>
