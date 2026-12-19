@@ -167,16 +167,15 @@ namespace Tritone.Unity.Scenes
                 else
                     progress?.Invoke(1.0f);
 
-                if (mStopped)
-                    throw new ObjectDisposedException(nameof(SceneModule));
-
+                ThrowIfStopped();
                 mBackend.SetActive(sceneName);
+                ThrowIfStopped();
                 object module;
                 try
                 {
                     module = mModuleService.SwitchModule(moduleType);
                 }
-                catch
+                catch when (!mStopped)
                 {
                     await RestorePreviousSceneAsync(previousScene,
                                                     previousModuleType,
@@ -185,10 +184,12 @@ namespace Tritone.Unity.Scenes
                     throw;
                 }
 
+                ThrowIfStopped();
                 ActiveSceneName = sceneName;
                 if (!sameScene && !string.IsNullOrEmpty(previousScene) && mBackend.IsLoaded(previousScene))
                     await mBackend.UnloadAsync(previousScene);
 
+                ThrowIfStopped();
                 return module;
             }
             catch
@@ -255,6 +256,12 @@ namespace Tritone.Unity.Scenes
             mPendingSceneName  = null;
         }
 
+        private void ThrowIfStopped()
+        {
+            if (mStopped)
+                throw new ObjectDisposedException(nameof(SceneModule));
+        }
+
         /// <summary>
         /// Validates one requested module and Unity scene name.
         /// </summary>
@@ -262,8 +269,7 @@ namespace Tritone.Unity.Scenes
         /// <param name="sceneName">The Unity scene name or path.</param>
         private void ValidateRequest(Type moduleType, string sceneName)
         {
-            if (mStopped)
-                throw new ObjectDisposedException(nameof(SceneModule));
+            ThrowIfStopped();
             if (moduleType == null)
                 throw new ArgumentNullException(nameof(moduleType));
             if (string.IsNullOrWhiteSpace(sceneName))

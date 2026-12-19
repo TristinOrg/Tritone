@@ -142,6 +142,23 @@ namespace Tritone.Tests
         }
 
         [Test]
+        public void SwitchAsync_ShutdownDuringUnloadCannotReturnAStoppedModule()
+        {
+            List<string> events = new();
+            TaskCompletionSource<bool> unloading = new();
+            TestSceneBackend backend = new("Startup", events) { UnloadTask = unloading.Task };
+            using var app = CreateApplication(backend, events);
+            var scenes = app.Services.GetRequired<ISceneService>();
+            var pending = scenes.SwitchAsync<SecondSceneModule>("Battle");
+            Assert.IsTrue(scenes.IsSwitching);
+
+            app.Stop();
+            unloading.SetResult(true);
+            Assert.Throws<ObjectDisposedException>(() => pending.GetAwaiter().GetResult());
+            Assert.IsFalse(scenes.IsSwitching);
+        }
+
+        [Test]
         public void SwitchAsync_FailedProgressWaitsForTargetBeforeRollback()
         {
             List<string> events = new();
@@ -323,6 +340,7 @@ namespace Tritone.Tests
 
             // Gets whether loading waits for explicit completion.
             internal bool DelayLoading { get; set; }
+            internal Task UnloadTask { get; set; } = Task.CompletedTask;
 
             // Gets the number of backend load operations.
             internal int LoadCount { get; private set; }
@@ -391,7 +409,7 @@ namespace Tritone.Tests
             {
                 mLoadedScenes.Remove(sceneName);
                 mEvents.Add($"Unload.{sceneName}");
-                return Task.CompletedTask;
+                return UnloadTask;
             }
 
             /// <summary>
