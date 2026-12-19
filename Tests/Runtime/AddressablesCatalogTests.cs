@@ -78,6 +78,19 @@ namespace Tritone.Tests
             Assert.AreEqual(0, backend.CheckCount);
         }
 
+        [Test]
+        public void UpdateCatalogsAsync_CancellationAfterBackendCheckDiscardsResult()
+        {
+            using var cancellation = new CancellationTokenSource();
+            FakeAddressablesCatalogBackend backend = new(Array.Empty<string>(), Array.Empty<string>())
+            {
+                AfterCheck = cancellation.Cancel
+            };
+            using var application = CreateApplication(backend);
+            var service = application.Services.GetRequired<IAddressablesCatalogService>();
+            Assert.IsTrue(service.UpdateCatalogsAsync(cancellation.Token).IsCanceled);
+        }
+
         /// <summary>
         /// Creates one started application using the supplied catalog backend.
         /// </summary>

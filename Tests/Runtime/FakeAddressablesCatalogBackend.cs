@@ -25,6 +25,7 @@ namespace Tritone.Tests
         /// Gets the number of catalog checks.
         /// </summary>
         internal int CheckCount { get; private set; }
+        internal Action AfterCheck { get; set; }
 
         /// <summary>
         /// Gets the number of catalog updates.
@@ -52,6 +53,7 @@ namespace Tritone.Tests
         {
             cancellationToken.ThrowIfCancellationRequested();
             CheckCount++;
+            AfterCheck?.Invoke();
             return Task.FromResult(mCatalogIds);
         }
 

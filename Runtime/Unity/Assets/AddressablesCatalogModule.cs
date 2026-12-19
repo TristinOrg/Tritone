@@ -64,12 +64,14 @@ namespace Tritone.Unity.Assets
             try
             {
                 var catalogIds = await mBackend.CheckForUpdatesAsync(updateSource.Token);
+                updateSource.Token.ThrowIfCancellationRequested();
                 if (catalogIds == null)
                     throw new InvalidOperationException("The Addressables catalog backend returned a null check result.");
                 if (catalogIds.Count == 0)
                     return new AddressablesCatalogUpdateResult(sEmptyIds, sEmptyIds);
 
                 var locatorIds = await mBackend.UpdateCatalogsAsync(catalogIds, updateSource.Token);
+                updateSource.Token.ThrowIfCancellationRequested();
                 if (locatorIds == null)
                     throw new InvalidOperationException("The Addressables catalog backend returned a null update result.");
                 return new AddressablesCatalogUpdateResult(catalogIds, locatorIds);

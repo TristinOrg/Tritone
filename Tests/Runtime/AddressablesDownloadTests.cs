@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using NUnit.Framework;
 using Tritone.Kernel;
 using Tritone.Unity.Assets;
@@ -83,6 +84,19 @@ namespace Tritone.Tests
 
             Assert.IsTrue(cleared);
             Assert.AreEqual(1, backend.ClearCount);
+        }
+
+        [TestCase(0)]
+        [TestCase(4096)]
+        public void DownloadAsync_CancellationDuringProgressDoesNotReportSuccess(int bytes)
+        {
+            using var application = CreateApplication(new FakeAddressablesDownloadBackend(bytes));
+            using var source = new CancellationTokenSource();
+            var service = application.Services.GetRequired<IAddressablesDownloadService>();
+            var download = service.DownloadAsync("startup", _ => source.Cancel(), source.Token);
+
+            Assert.IsTrue(download.IsCanceled);
+            Assert.IsTrue(service.ClearCacheAsync("startup").GetAwaiter().GetResult());
         }
 
         /// <summary>

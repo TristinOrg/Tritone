@@ -60,15 +60,16 @@ namespace Tritone.Unity.Assets
             try
             {
                 var downloadBytes = await mBackend.GetDownloadSizeAsync(key, downloadSource.Token);
+                downloadSource.Token.ThrowIfCancellationRequested();
                 if (downloadBytes < 0)
                     throw new InvalidOperationException("The Addressables download backend returned a negative byte count.");
                 if (downloadBytes == 0)
                 {
                     progress?.Invoke(new AddressablesDownloadProgress(0, 0));
-                    return new AddressablesDownloadResult(key, 0);
                 }
-
-                await mBackend.DownloadDependenciesAsync(key, progress, downloadSource.Token);
+                else
+                    await mBackend.DownloadDependenciesAsync(key, progress, downloadSource.Token);
+                downloadSource.Token.ThrowIfCancellationRequested();
                 return new AddressablesDownloadResult(key, downloadBytes);
             }
             finally
@@ -88,7 +89,9 @@ namespace Tritone.Unity.Assets
             await mDownloadLock.WaitAsync(clearSource.Token);
             try
             {
-                return await mBackend.ClearDependencyCacheAsync(key, clearSource.Token);
+                var cleared = await mBackend.ClearDependencyCacheAsync(key, clearSource.Token);
+                clearSource.Token.ThrowIfCancellationRequested();
+                return cleared;
             }
             finally
             {
