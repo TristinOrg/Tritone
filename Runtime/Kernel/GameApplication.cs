@@ -91,6 +91,7 @@ namespace Tritone.Kernel
         /// Stores the active scene module type.
         /// </summary>
         private Type mActiveSceneModuleType;
+        private bool mChangingScene;
 
         /// <summary>
         /// Stores the active scene module's optional pre-update interface.
@@ -355,7 +356,22 @@ namespace Tritone.Kernel
             if (!mSceneModules.TryGetValue(moduleType, out var registration))
                 throw new InvalidOperationException($"Scene module '{moduleType.FullName}' is not registered.");
 
-            ExitModule();
+            EnsureSceneIdle();
+            mChangingScene = true;
+            try
+            {
+                ExitActiveScene();
+                return EnterScene(registration);
+            }
+            finally
+            {
+                mChangingScene = false;
+            }
+        }
+
+        private IModule EnterScene(SceneModuleRegistration registration)
+        {
+            var moduleType = registration.ModuleType;
             var module = registration.Factory();
             if (module == null || module.GetType() != moduleType)
                 throw new InvalidOperationException($"Scene module factory for '{moduleType.FullName}' returned an invalid instance.");
@@ -375,51 +391,9 @@ namespace Tritone.Kernel
             }
             catch (Exception startupException)
             {
-                Exception cleanupException = null;
-                if (configured)
-                {
-                    try
-                    {
-                        module.Stop();
-                    }
-                    catch (Exception exception)
-                    {
-                        cleanupException = exception;
-                    }
-                }
-                try
-                {
-                    context.Release();
-                }
-                catch (Exception exception)
-                {
-                    cleanupException = cleanupException == null
-                        ? exception
-                        : new AggregateException(cleanupException, exception);
-                }
-                try
-                {
-                    mModelService.EndScene();
-                }
-                catch (Exception exception)
-                {
-                    cleanupException = cleanupException == null
-                        ? exception
-                        : new AggregateException(cleanupException, exception);
-                }
-                try
-                {
-                    mEntityService.EndScene();
-                }
-                catch (Exception exception)
-                {
-                    cleanupException = cleanupException == null
-                        ? exception
-                        : new AggregateException(cleanupException, exception);
-                }
-                mServices.RemoveRuntime(moduleType, module);
-                if (cleanupException != null)
-                    throw new AggregateException("Scene module startup and cleanup failed.", startupException, cleanupException);
+                var cleanup = ReleaseScene(module, context, configured);
+                if (cleanup != null)
+                    throw new AggregateException("Scene module startup and cleanup failed.", startupException, cleanup);
                 throw;
             }
         }
@@ -427,42 +401,80 @@ namespace Tritone.Kernel
         /// <inheritdoc />
         public void ExitModule()
         {
-            if (mActiveSceneModule == null)
-                return;
-
-            var module      = mActiveSceneModule;
-            var moduleType  = mActiveSceneModuleType;
-            var context     = mActiveSceneModuleContext;
-            SetActiveSceneModule(null, null, null);
+            EnsureSceneIdle();
+            mChangingScene = true;
             try
             {
-                module.Stop();
+                ExitActiveScene();
             }
             finally
             {
-                try
-                {
-                    context?.Release();
-                }
-                finally
-                {
-                    try
-                    {
-                        mModelService.EndScene();
-                    }
-                    finally
-                    {
-                        try
-                        {
-                            mEntityService.EndScene();
-                        }
-                        finally
-                        {
-                            mServices.RemoveRuntime(moduleType, module);
-                        }
-                    }
-                }
+                mChangingScene = false;
             }
+        }
+
+        private void EnsureSceneIdle()
+        {
+            if (mChangingScene)
+                throw new InvalidOperationException("A scene module transition is already in progress.");
+        }
+
+        private void ExitActiveScene()
+        {
+            if (mActiveSceneModule == null)
+                return;
+
+            var module  = mActiveSceneModule;
+            var context = mActiveSceneModuleContext;
+            SetActiveSceneModule(null, null, null);
+            var cleanup = ReleaseScene(module, context, true);
+            if (cleanup != null)
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(cleanup).Throw();
+        }
+
+        private Exception ReleaseScene(IModule module, ModuleContext context, bool configured)
+        {
+            List<Exception> errors = null;
+            void Record(Exception exception) => (errors ??= new List<Exception>()).Add(exception);
+
+            try
+            {
+                if (configured)
+                    module.Stop();
+            }
+            catch (Exception exception)
+            {
+                Record(exception);
+            }
+            try
+            {
+                context.Release();
+            }
+            catch (Exception exception)
+            {
+                Record(exception);
+            }
+            try
+            {
+                mModelService.EndScene();
+            }
+            catch (Exception exception)
+            {
+                Record(exception);
+            }
+            try
+            {
+                mEntityService.EndScene();
+            }
+            catch (Exception exception)
+            {
+                Record(exception);
+            }
+            mServices.RemoveRuntime(module.GetType(), module);
+
+            if (errors == null)
+                return null;
+            return errors.Count == 1 ? errors[0] : new AggregateException("Scene module cleanup failed.", errors);
         }
 
         /// <summary>
@@ -472,6 +484,7 @@ namespace Tritone.Kernel
         {
             if (State == EApplicationState.Stopped || State == EApplicationState.Stopping)
                 return;
+            EnsureSceneIdle();
             if (State == EApplicationState.Starting)
                 throw new InvalidOperationException("Cannot stop while application startup is in progress.");
             if (State == EApplicationState.Faulted)

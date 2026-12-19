@@ -9,6 +9,31 @@ namespace Tritone.Kernel.Tests
     /// </summary>
     public sealed class SceneModuleTests
     {
+        [Test]
+        public void SwitchModule_RejectsNestedSwitchWithoutReleasingOuterScene()
+        {
+            using var application = new GameApplicationBuilder()
+                .AddSceneModule<SwitchingModule>()
+                .AddSceneModule(() => new FirstSceneModule(new List<string>(), 1))
+                .Build();
+            application.Start();
+
+            var active = application.SwitchModule<SwitchingModule>();
+            Assert.AreSame(active, application.Services.GetRequired<SwitchingModule>());
+            Assert.IsTrue(active.HasWorld);
+            Assert.DoesNotThrow(() => application.SwitchModule<FirstSceneModule>());
+        }
+
+        private sealed class SwitchingModule : ModuleBase
+        {
+            internal bool HasWorld => SceneEntities != null;
+
+            protected override void OnStart()
+            {
+                Assert.Throws<InvalidOperationException>(() => SwitchModule<FirstSceneModule>());
+            }
+        }
+
         /// <summary>
         /// Verifies that the configured initial scene module starts with the application.
         /// </summary>
