@@ -30,6 +30,7 @@ namespace Tritone.Unity.UI
 
         // Stores the scene UI layer root.
         private readonly UIRoot mRoot;
+        private Transform mInactiveParent;
         private bool mStopped;
 
         /// <summary>
@@ -227,6 +228,9 @@ namespace Tritone.Unity.UI
                 }
             }
             mWindows.Clear();
+            if (mInactiveParent)
+                UnityObjectUtility.Destroy(mInactiveParent.gameObject);
+            mInactiveParent = null;
             errors.ThrowIfAny();
         }
 
@@ -336,24 +340,47 @@ namespace Tritone.Unity.UI
             if (prefab == null)
                 throw new InvalidOperationException($"Window prefab for {windowType.Name} is null.");
 
-            var parent   = mRoot.GetLayer(definition.Layer);
-            var instance = Object.Instantiate(prefab, parent, false);
-            var window   = instance.GetComponent(windowType) as IUIWindow;
-            if (window == null)
+            var parent = mRoot.GetLayer(definition.Layer);
+            var stage  = prefab.activeSelf && typeof(IUICompositionHost).IsAssignableFrom(windowType);
+            var instance = Object.Instantiate(prefab, stage ? GetInactiveParent() : parent, false);
+            try
+            {
+                if (instance.GetComponent(windowType) is not IUIWindow window)
+                    throw new InvalidOperationException($"Loaded prefab {prefab.name} does not contain {windowType.Name}.");
+
+                if (window is IUICompositionHost compositionHost)
+                {
+                    Context.Services.TryGet<IAssetService>(out var assetService);
+                    Context.Services.TryGet<IPoolService>(out var poolService);
+                    compositionHost.ConfigureComposition(assetService, poolService);
+                }
+                if (stage)
+                {
+                    // The first OnEnable must run only after composition services are available.
+                    instance.SetActive(false);
+                    instance.transform.SetParent(parent, false);
+                }
+
+                instanceObject = instance;
+                return window;
+            }
+            catch
             {
                 UnityObjectUtility.Destroy(instance);
-                throw new InvalidOperationException($"Loaded prefab {prefab.name} does not contain {windowType.Name}.");
+                throw;
             }
+        }
 
-            if (window is IUICompositionHost compositionHost)
+        private Transform GetInactiveParent()
+        {
+            if (!mInactiveParent)
             {
-                Context.Services.TryGet<IAssetService>(out var assetService);
-                Context.Services.TryGet<IPoolService>(out var poolService);
-                compositionHost.ConfigureComposition(assetService, poolService);
+                GameObject staging = new("Tritone.UI.Staging", typeof(RectTransform));
+                staging.SetActive(false);
+                mInactiveParent = staging.transform;
+                mInactiveParent.SetParent(mRoot.transform, false);
             }
-
-            instanceObject = instance;
-            return window;
+            return mInactiveParent;
         }
 
         /// <summary>
