@@ -78,14 +78,13 @@ namespace Tritone.Unity.Assets.AssetBundles
         internal AssetBundleRegistrySnapshot CreateSnapshot()
         {
             ThrowIfSealed();
-            mSealed = true;
-
             Dictionary<string, string[]> loadOrders = new(mBundles.Count, StringComparer.Ordinal);
             Dictionary<string, byte> states         = new(mBundles.Count, StringComparer.Ordinal);
             List<string> path                       = new(mBundles.Count);
+            List<string> order                      = new();
             foreach (var pair in mBundles)
             {
-                List<string> order = new();
+                order.Clear();
                 BuildLoadOrder(pair.Key, states, path, order);
                 loadOrders.Add(pair.Key, order.ToArray());
                 states.Clear();
@@ -98,6 +97,7 @@ namespace Tritone.Unity.Assets.AssetBundles
                     throw new InvalidOperationException($"Asset '{pair.Key}' references missing bundle '{pair.Value.BundleName}'.");
             }
 
+            mSealed = true;
             return new AssetBundleRegistrySnapshot(mBundles, mAssets, loadOrders);
         }
 
@@ -233,8 +233,9 @@ namespace Tritone.Unity.Assets.AssetBundles
                                              Dictionary<string, AssetDefinition> assets,
                                              Dictionary<string, string[]> loadOrders)
         {
-            mBundles    = new(bundles, StringComparer.Ordinal);
-            mAssets     = new(assets, StringComparer.Ordinal);
+            // The registry forbids mutation after a successful snapshot.
+            mBundles    = bundles;
+            mAssets     = assets;
             mLoadOrders = loadOrders;
         }
 

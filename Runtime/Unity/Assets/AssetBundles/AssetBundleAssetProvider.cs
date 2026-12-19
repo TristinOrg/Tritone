@@ -50,8 +50,8 @@ namespace Tritone.Unity.Assets.AssetBundles
             if (registry == null)
                 throw new ArgumentNullException(nameof(registry));
 
-            mRegistry               = registry.CreateSnapshot();
             mSource                 = source ?? throw new ArgumentNullException(nameof(source));
+            mRegistry               = registry.CreateSnapshot();
             mUnloadAllLoadedObjects = unloadAllLoadedObjects;
         }
 

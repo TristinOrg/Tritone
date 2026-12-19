@@ -100,6 +100,19 @@ namespace Tritone.Tests
                 new AssetBundleAssetProvider(registry, new FakeBundleSource()));
         }
 
+        [Test]
+        public void Constructor_SealsRegistryOnlyAfterSuccessfulValidation()
+        {
+            AssetBundleRegistry registry = new();
+            registry.AddAsset("Data/Test", "missing", "Test");
+            Assert.Throws<InvalidOperationException>(() =>
+                new AssetBundleAssetProvider(registry, new FakeBundleSource()));
+            registry.AddBundle("missing", "missing.bundle");
+            Assert.Throws<ArgumentNullException>(() => new AssetBundleAssetProvider(registry, null));
+            _ = new AssetBundleAssetProvider(registry, new FakeBundleSource());
+            Assert.Throws<InvalidOperationException>(() => registry.AddBundle("late", "late.bundle"));
+        }
+
         /// <summary>
         /// Creates one registry with a three-level dependency chain and two UI assets.
         /// </summary>
