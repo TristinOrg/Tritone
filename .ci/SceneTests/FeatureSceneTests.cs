@@ -62,6 +62,8 @@ namespace AfterHours.Tests.PlayMode
             var run = Find<Button>(Guide + (ecs ? "Spawn Entity" : "Run Demo"));
             var reset = Find<Button>(Guide + (ecs ? "Reset World" : "Reset Demo"));
             Assert.That(run.GetComponentInChildren<Text>().text, Is.EqualTo(feature.ActionEn));
+            Assert.That(run.interactable && reset.interactable, Is.True, sceneName);
+            Assert.That(run.transform.position.x, Is.LessThan(reset.transform.position.x), sceneName);
 
             foreach (var expected in ExpectedResults(sceneName))
             {

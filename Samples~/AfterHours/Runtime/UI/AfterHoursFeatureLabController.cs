@@ -74,16 +74,13 @@ namespace AfterHours.UI
             float guideEdge = visual ? 0.51f : 0.96f;
             Text(Rect("Purpose", body, new Vector2(0.035f, 0.65f), new Vector2(guideEdge, 0.96f), Vector2.zero, Vector2.zero),
                  mFeature?.Summary(mLocale) ?? mLabId, 18, Paper, TextAnchor.MiddleLeft, true);
-            var directions = Text(Rect("Try", body, new Vector2(0.035f, 0.39f), new Vector2(guideEdge, 0.64f), Vector2.zero, Vector2.zero),
-                                  Localized("Expected", "预期结果", "期待する結果") + "\n" + mFeature?.Expected(mLocale),
-                                  16, Muted, TextAnchor.UpperLeft);
-            directions.resizeTextForBestFit = true;
-            directions.resizeTextMinSize = 12;
-            directions.resizeTextMaxSize = 16;
+            Text(Rect("Try", body, new Vector2(0.035f, 0.39f), new Vector2(guideEdge, 0.64f), Vector2.zero, Vector2.zero),
+                 Localized("Expected", "预期结果", "期待する結果") + "\n" + mFeature?.Expected(mLocale),
+                 16, Muted, TextAnchor.UpperLeft, fit: true);
             Text(Rect("Result Label", body, new Vector2(0.035f, 0.30f), new Vector2(0.96f, 0.38f), Vector2.zero, Vector2.zero),
                  Localized("RESULT", "运行结果", "実行結果"), 13, Signal, TextAnchor.MiddleLeft);
             mResult = Text(Rect("Result", body, new Vector2(0.035f, 0.15f), new Vector2(0.96f, 0.30f), Vector2.zero, Vector2.zero),
-                           ReadyText(), 15, Paper, TextAnchor.MiddleLeft, true);
+                           ReadyText(), 15, Paper, TextAnchor.MiddleLeft, true, fit: true);
             if (mLabId == "EcsLab")
             {
                 mResult.gameObject.SetActive(false);
@@ -102,7 +99,7 @@ namespace AfterHours.UI
             Text(buttonRect, Localized("BACK TO SAMPLE HUB", "返回示例目录", "サンプル一覧へ戻る"), 14, Ink, TextAnchor.MiddleCenter, true);
             Text(Rect("Help", footer, new Vector2(0.02f, 0.12f), new Vector2(0.68f, 0.88f), Vector2.zero, Vector2.zero),
                  mFeature?.Prerequisite(mLocale) ?? string.Empty,
-                 13, Muted, TextAnchor.MiddleLeft);
+                 13, Muted, TextAnchor.MiddleLeft, fit: true);
         }
 
         public void Tick()
@@ -167,7 +164,7 @@ namespace AfterHours.UI
             SetStage(mLabId is "scene-modules-switching" or "module-contexts-scopes" or "settings" ? 0 : -1);
             if (mTiles != null)
                 SetVisualCount(0);
-            else if (mProgress == null)
+            else if (mProgress == null || mLabId == "audio")
                 SetVisualValue("—");
         }
 
@@ -200,9 +197,6 @@ namespace AfterHours.UI
             var value = Rect("Visual Value", visual, new Vector2(0.04f, hasGraphic ? 0.38f : 0.08f),
                              new Vector2(0.96f, 0.95f), Vector2.zero, Vector2.zero);
             mVisualValue = Text(value, hasGraphic ? string.Empty : "—", 26, Signal, TextAnchor.MiddleCenter, true);
-            mVisualValue.resizeTextForBestFit = true;
-            mVisualValue.resizeTextMinSize = 12;
-            mVisualValue.resizeTextMaxSize = 26;
 
             if (stages != null)
             {
@@ -264,15 +258,8 @@ namespace AfterHours.UI
 
         private void AddDemoControls(RectTransform body)
         {
-            var runRect = Rect("Run Demo", body, new Vector2(0.035f, 0.025f), new Vector2(0.48f, 0.14f), Vector2.zero, Vector2.zero);
-            runRect.gameObject.AddComponent<Image>().color = Signal;
-            runRect.gameObject.AddComponent<Button>().onClick.AddListener(() => mRunDemo?.Invoke());
-            Text(runRect, mFeature?.ActionLabel(mLocale) ?? mLabId, 13, Ink, TextAnchor.MiddleCenter, true);
-
-            var resetRect = Rect("Reset Demo", body, new Vector2(0.52f, 0.025f), new Vector2(0.96f, 0.14f), Vector2.zero, Vector2.zero);
-            resetRect.gameObject.AddComponent<Image>().color = Panel;
-            resetRect.gameObject.AddComponent<Button>().onClick.AddListener(() => mResetDemo?.Invoke());
-            Text(resetRect, Localized("RESET", "重置", "リセット"), 13, Paper, TextAnchor.MiddleCenter, true);
+            ActionButton(body, "Run Demo", mFeature?.ActionLabel(mLocale) ?? mLabId, () => mRunDemo?.Invoke());
+            ActionButton(body, "Reset Demo", Localized("RESET", "重置", "リセット"), () => mResetDemo?.Invoke(), true);
         }
 
         private void AddEcsControls(RectTransform body)
@@ -280,21 +267,20 @@ namespace AfterHours.UI
             var readoutRect = Rect("Entity Readout", body, new Vector2(0.035f, 0.15f), new Vector2(0.96f, 0.30f), Vector2.zero, Vector2.zero);
             mEcsReadout = Text(readoutRect, Localized("SCENE WORLD / STARTING...", "场景 World / 正在启动…", "Scene World / 起動中…"),
                                12, Signal, TextAnchor.MiddleLeft, true);
-            ActionButton(body, "Spawn Entity", mFeature?.ActionLabel(mLocale) ?? mLabId,
-                         AfterHours.Modules.AfterHoursEcsLabWorld.Spawn,
-                         new Vector2(0.47f, 0.025f), new Vector2(0.69f, 0.14f));
-            ActionButton(body, "Reset World", Localized("RESET WORLD", "重置 World", "World をリセット"),
-                         AfterHours.Modules.AfterHoursEcsLabWorld.Reset,
-                         new Vector2(0.72f, 0.025f), new Vector2(0.96f, 0.14f));
+            ActionButton(body, "Spawn Entity", mFeature?.ActionLabel(mLocale) ?? mLabId, AfterHours.Modules.AfterHoursEcsLabWorld.Spawn);
+            ActionButton(body, "Reset World", Localized("RESET WORLD", "重置世界", "ワールドをリセット"),
+                         AfterHours.Modules.AfterHoursEcsLabWorld.Reset, true);
         }
 
-        private static void ActionButton(Transform parent, string name, string caption, UnityEngine.Events.UnityAction callback,
-                                         Vector2 anchorMin, Vector2 anchorMax)
+        private static void ActionButton(Transform parent, string name, string caption,
+                                         UnityEngine.Events.UnityAction callback, bool secondary = false)
         {
-            var rect = Rect(name, parent, anchorMin, anchorMax, Vector2.zero, Vector2.zero);
-            rect.gameObject.AddComponent<Image>().color = Signal;
+            var min = new Vector2(secondary ? 0.52f : 0.035f, 0.025f);
+            var max = new Vector2(secondary ? 0.96f : 0.48f, 0.14f);
+            var rect = Rect(name, parent, min, max, Vector2.zero, Vector2.zero);
+            rect.gameObject.AddComponent<Image>().color = secondary ? Panel : Signal;
             rect.gameObject.AddComponent<Button>().onClick.AddListener(callback);
-            Text(rect, caption, 12, Ink, TextAnchor.MiddleCenter, true);
+            Text(rect, caption, 14, secondary ? Paper : Ink, TextAnchor.MiddleCenter, true);
         }
 
         private string ReadyText() => mLabId == "EcsLab"
@@ -323,14 +309,21 @@ namespace AfterHours.UI
             return rect;
         }
 
-        private static Text Text(RectTransform parent, string value, int size, Color color, TextAnchor anchor, bool bold = false)
+        private static Text Text(RectTransform parent, string value, int size, Color color,
+                                 TextAnchor anchor, bool bold = false, bool fit = false)
         {
-            var rect = Rect("Text", parent, Vector2.zero, Vector2.one, new Vector2(14f, 8f), new Vector2(-14f, -8f));
+            var rect = Rect("Text", parent, Vector2.zero, Vector2.one, new Vector2(12f, 3f), new Vector2(-12f, -3f));
             var text = rect.gameObject.AddComponent<Text>();
             text.raycastTarget = false;
             text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.text = value;
             text.fontSize = size;
+            if (size >= 18 || fit)
+            {
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = Mathf.Min(12, size);
+                text.resizeTextMaxSize = size;
+            }
             text.color = color;
             text.alignment = anchor;
             text.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
