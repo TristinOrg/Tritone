@@ -190,6 +190,7 @@ namespace Tritone.Unity.Pooling
         protected override void OnStop()
         {
             mStopped = true;
+            CleanupErrors errors = default;
 
             foreach (var rental in mActivePrefabs.Values)
             {
@@ -197,8 +198,14 @@ namespace Tritone.Unity.Pooling
                 rental.Owner.Untrack(instance.Value);
                 if (instance.GameObject == null)
                     continue;
-                for (int i = 0, cnt = instance.Callbacks.Length; i < cnt; i++)
-                    instance.Callbacks[i].OnDespawn();
+                try
+                {
+                    instance.NotifyDespawn();
+                }
+                catch (Exception error)
+                {
+                    errors.Add(error);
+                }
                 UnityObjectUtility.Destroy(instance.GameObject);
             }
             foreach (var pair in mPrefabPools)
@@ -206,8 +213,15 @@ namespace Tritone.Unity.Pooling
             foreach (var pair in mActiveObjects)
             {
                 pair.Value.Owner.Untrack(pair.Key);
-                if (pair.Key is IPoolable poolable)
-                    poolable.OnDespawn();
+                try
+                {
+                    if (pair.Key is IPoolable poolable)
+                        poolable.OnDespawn();
+                }
+                catch (Exception error)
+                {
+                    errors.Add(error);
+                }
             }
             foreach (var pair in mObjectPools)
                 pair.Value.Clear();
@@ -220,6 +234,7 @@ namespace Tritone.Unity.Pooling
             if (mStorageRoot != null)
                 UnityObjectUtility.Destroy(mStorageRoot.gameObject);
             mStorageRoot = null;
+            errors.ThrowIfAny();
         }
     }
 }

@@ -119,6 +119,31 @@ namespace Tritone.Tests
         }
 
         [Test]
+        public void ScopeDisposal_ContinuesAfterFailedDespawnAndDiscardsBrokenPrefabs()
+        {
+            GameObject root = new("FailingPoolTestPrefab");
+            try
+            {
+                root.SetActive(false);
+                var prefab = root.AddComponent<PoolTestComponent>();
+                using var app = CreateApplication(out _);
+                var service = app.Services.GetRequired<IPoolService>();
+                using var owner = service.CreateScope();
+                var data = owner.Rent<PoolTestData>();
+                var broken = owner.Spawn(prefab);
+                broken.FailDespawn = true;
+                Assert.Throws<AggregateException>(owner.Dispose);
+                Assert.IsTrue(broken == null);
+                Assert.AreEqual(1, data.DespawnCount);
+                Assert.DoesNotThrow(owner.Dispose);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
         public void Stop_BlocksOldScopesAndReturnsEachRentalOnce()
         {
             using var app = CreateApplication(out _);
@@ -256,6 +281,7 @@ namespace Tritone.Tests
     /// </summary>
     public sealed class PoolTestComponent : MonoBehaviour, IPoolable
     {
+        internal bool FailDespawn;
         // Gets the number of spawns received by this component.
         public int SpawnCount { get; private set; }
 
@@ -275,6 +301,8 @@ namespace Tritone.Tests
         /// </summary>
         public void OnDespawn()
         {
+            if (FailDespawn)
+                throw new InvalidOperationException("Test despawn failed.");
             DespawnCount++;
         }
     }

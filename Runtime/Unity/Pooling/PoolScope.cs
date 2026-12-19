@@ -64,8 +64,19 @@ namespace Tritone.Unity.Pooling
 
             var module = mPoolModule;
             mPoolModule = null;
+            CleanupErrors errors = default;
             while (mInstances.Count > 0)
-                module.ReturnOwned(this, mInstances[mInstances.Count - 1]);
+            {
+                try
+                {
+                    module.ReturnOwned(this, mInstances[mInstances.Count - 1]);
+                }
+                catch (Exception error)
+                {
+                    errors.Add(error);
+                }
+            }
+            errors.ThrowIfAny();
         }
 
         /// <summary>

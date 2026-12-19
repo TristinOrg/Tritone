@@ -66,15 +66,23 @@ namespace Tritone.Unity.Pooling
             }
 
             instance ??= CreateInstance();
-            var transform = instance.GameObject.transform;
-            transform.SetParent(parent, false);
-            transform.localPosition = mLocalPosition;
-            transform.localRotation = mLocalRotation;
-            transform.localScale    = mLocalScale;
-            instance.GameObject.SetActive(true);
-            for (int i = 0, cnt = instance.Callbacks.Length; i < cnt; i++)
-                instance.Callbacks[i].OnSpawn();
-            return instance;
+            try
+            {
+                var transform = instance.GameObject.transform;
+                transform.SetParent(parent, false);
+                transform.localPosition = mLocalPosition;
+                transform.localRotation = mLocalRotation;
+                transform.localScale    = mLocalScale;
+                instance.GameObject.SetActive(true);
+                foreach (var callback in instance.Callbacks)
+                    callback.OnSpawn();
+                return instance;
+            }
+            catch
+            {
+                UnityObjectUtility.Destroy(instance.GameObject);
+                throw;
+            }
         }
 
         /// <summary>
@@ -82,9 +90,18 @@ namespace Tritone.Unity.Pooling
         /// </summary>
         internal void Despawn(PooledPrefabInstance instance)
         {
-            for (int i = 0, cnt = instance.Callbacks.Length; i < cnt; i++)
-                instance.Callbacks[i].OnDespawn();
+            try
+            {
+                instance.NotifyDespawn();
+            }
+            catch
+            {
+                UnityObjectUtility.Destroy(instance.GameObject);
+                throw;
+            }
 
+            if (instance.GameObject == null)
+                return;
             instance.GameObject.SetActive(false);
             if (mAvailable.Count >= mMaxCapacity)
             {
@@ -155,6 +172,23 @@ namespace Tritone.Unity.Pooling
             GameObject = gameObject;
             Value      = value;
             Callbacks  = callbacks;
+        }
+
+        internal void NotifyDespawn()
+        {
+            CleanupErrors errors = default;
+            foreach (var callback in Callbacks)
+            {
+                try
+                {
+                    callback.OnDespawn();
+                }
+                catch (Exception error)
+                {
+                    errors.Add(error);
+                }
+            }
+            errors.ThrowIfAny();
         }
     }
 }
