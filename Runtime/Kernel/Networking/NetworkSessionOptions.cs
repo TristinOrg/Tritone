@@ -173,6 +173,7 @@ namespace Tritone.Networking
         private double mSendElapsed;
         private double mReceiveElapsed;
         private bool mSending;
+        private bool mReceivedPong;
 
         internal HeartbeatSession(IMessageSerializer serializer,
                                   INetworkTransport transport,
@@ -196,7 +197,8 @@ namespace Tritone.Networking
             }
 
             mSendElapsed    += deltaTime;
-            mReceiveElapsed += deltaTime;
+            mReceiveElapsed = mReceivedPong ? 0.0 : mReceiveElapsed + deltaTime;
+            mReceivedPong   = false;
             if (mReceiveElapsed >= mTimeout)
             {
                 _ = mTransport.DisconnectAsync();
@@ -214,13 +216,14 @@ namespace Tritone.Networking
         public void Observe(object message)
         {
             if (message is TPong)
-                mReceiveElapsed = 0.0;
+                mReceivedPong = true;
         }
 
         public void Reset()
         {
             mSendElapsed    = 0.0;
             mReceiveElapsed = 0.0;
+            mReceivedPong   = false;
             mSending        = false;
         }
 

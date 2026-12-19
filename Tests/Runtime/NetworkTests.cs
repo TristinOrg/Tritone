@@ -15,6 +15,25 @@ namespace Tritone.Tests
     public sealed class NetworkTests
     {
         [Test]
+        public void Heartbeat_ProcessesQueuedResponseBeforeCheckingTimeout()
+        {
+            MessageSerializer serializer = new();
+            serializer.Register(1, new PingCodec());
+            TestTransport transport = new();
+            NetworkSessionOptions options = new();
+            options.UseHeartbeat<Ping, Ping>(() => new Ping(), 0.5, 1.5);
+            using var application = new GameApplicationBuilder().UseNetwork(serializer, transport, options).Build();
+            application.Start();
+
+            application.Update(new FrameTime(0, 1, 0, 1));
+            transport.Push(serializer.Serialize(new Ping()));
+            application.Update(new FrameTime(0, 1, 0, 2));
+            Assert.AreEqual(ENetworkState.Connected, transport.State);
+            application.Update(new FrameTime(0, 1.5, 0, 3));
+            Assert.AreEqual(ENetworkState.Disconnected, transport.State);
+        }
+
+        [Test]
         public void Dispatch_AllowsScopesToUnbindWhileDeliveringAMessage()
         {
             MessageSerializer serializer = new();

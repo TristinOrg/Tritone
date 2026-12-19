@@ -197,18 +197,18 @@ namespace Tritone.Networking
         {
             NotifyState();
             UpdateReconnect(time.UnscaledDeltaTime);
-            mHeartbeat?.Update(time.UnscaledDeltaTime);
             for (int i = 0; i < mMaxFramesPerUpdate; i++)
             {
                 byte[] frame;
                 lock (mQueueLock)
                 {
                     if (mReceived.Count == 0)
-                        return;
+                        break;
                     frame = mReceived.Dequeue();
                 }
                 Dispatch(mSerializer.Deserialize(frame));
             }
+            mHeartbeat?.Update(time.UnscaledDeltaTime);
         }
 
         protected override void OnStop()
