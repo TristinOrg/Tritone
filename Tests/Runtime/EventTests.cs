@@ -8,6 +8,21 @@ namespace Tritone.Kernel.Tests
     /// </summary>
     public sealed class EventTests
     {
+        [Test]
+        public void Clear_InvalidatesBindingsBeforeTheSameListenerIsRegisteredAgain()
+        {
+            Event<int> source = new();
+            var total = 0;
+            void Receive(int amount) => total += amount;
+            var old = source.Bind(Receive);
+            source.Clear();
+            using var current = source.Bind(Receive);
+            old.Dispose();
+
+            source.Publish(2);
+            Assert.AreEqual(2, total);
+        }
+
         /// <summary>
         /// Verifies that a strongly typed event forwards all payload values.
         /// </summary>

@@ -16,6 +16,7 @@ namespace Tritone.Events
         /// Stores the exact listener registered with the event.
         /// </summary>
         private Delegate mListener;
+        private readonly int mGeneration;
 
         /// <summary>
         /// Initializes one event listener registration.
@@ -26,6 +27,7 @@ namespace Tritone.Events
         {
             mSource   = source;
             mListener = listener;
+            mGeneration = source.Generation;
         }
 
         /// <summary>
@@ -36,7 +38,8 @@ namespace Tritone.Events
             if (mSource == null)
                 return;
 
-            mSource.Unbind(mListener);
+            if (mGeneration == mSource.Generation)
+                mSource.Unbind(mListener);
             mSource   = null;
             mListener = null;
         }
@@ -47,6 +50,8 @@ namespace Tritone.Events
     /// </summary>
     internal interface IEventSource
     {
+        int Generation { get; }
+
         /// <summary>
         /// Removes one previously registered listener.
         /// </summary>

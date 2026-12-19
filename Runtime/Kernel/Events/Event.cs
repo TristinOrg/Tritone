@@ -8,6 +8,8 @@ namespace Tritone.Events
     public sealed class Event : IEventSource
     {
         private Action mListeners;
+        int IEventSource.Generation => mGeneration;
+        private int mGeneration;
 
         /// <summary>
         /// Registers one listener.
@@ -37,6 +39,7 @@ namespace Tritone.Events
         public void Clear()
         {
             mListeners = null;
+            mGeneration++;
         }
 
         void IEventSource.Unbind(Delegate listener)
@@ -55,6 +58,8 @@ namespace Tritone.Events
         /// Stores all registered listeners.
         /// </summary>
         private Action<T1> mListeners;
+        int IEventSource.Generation => mGeneration;
+        private int mGeneration;
 
         /// <summary>
         /// Registers one strongly typed listener.
@@ -84,6 +89,7 @@ namespace Tritone.Events
         public void Clear()
         {
             mListeners = null;
+            mGeneration++;
         }
 
         void IEventSource.Unbind(Delegate listener)
@@ -103,6 +109,8 @@ namespace Tritone.Events
         /// Stores all registered listeners.
         /// </summary>
         private Action<T1, T2> mListeners;
+        int IEventSource.Generation => mGeneration;
+        private int mGeneration;
 
         /// <summary>
         /// Registers one strongly typed listener.
@@ -133,6 +141,7 @@ namespace Tritone.Events
         public void Clear()
         {
             mListeners = null;
+            mGeneration++;
         }
 
         void IEventSource.Unbind(Delegate listener)
@@ -153,6 +162,8 @@ namespace Tritone.Events
         /// Stores all registered listeners.
         /// </summary>
         private Action<T1, T2, T3> mListeners;
+        int IEventSource.Generation => mGeneration;
+        private int mGeneration;
 
         /// <summary>
         /// Registers one strongly typed listener.
@@ -184,6 +195,7 @@ namespace Tritone.Events
         public void Clear()
         {
             mListeners = null;
+            mGeneration++;
         }
 
         void IEventSource.Unbind(Delegate listener)
@@ -205,6 +217,8 @@ namespace Tritone.Events
         /// Stores all registered listeners.
         /// </summary>
         private Action<T1, T2, T3, T4> mListeners;
+        int IEventSource.Generation => mGeneration;
+        private int mGeneration;
 
         /// <summary>
         /// Registers one strongly typed listener.
@@ -237,6 +251,7 @@ namespace Tritone.Events
         public void Clear()
         {
             mListeners = null;
+            mGeneration++;
         }
 
         void IEventSource.Unbind(Delegate listener)
